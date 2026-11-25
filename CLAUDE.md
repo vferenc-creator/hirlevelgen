@@ -1,0 +1,314 @@
+# Projektmemória – Energofish Partnerhírlevél-generátor
+
+Ez a fájl a fejlesztés közös memóriája: minden új Claude-munkamenet ebből indul. Minden lezárt
+feladat után bővítendő (8. fejezet: történet, 9.: tanulságok, 11.: nyitott ügyek).
+Utolsó frissítés: 2026-11-25 (kiadott verzió: **1.4.43**, felhasználói dokumentáció: **v1.2**).
+
+---
+
+## 0. Munkaszabályok (kötelező)
+
+- **Csak ebben a repóban dolgozz:** `VargaFerencINF/hirlevelgen`, ág: `main` (közvetlenül, PR csak kérésre).
+  A munkamenet néha más repóban indul (pl. `imageconverter`) – azt **soha ne módosítsd**; a hirlevelgent
+  klónozd (pl. `/home/user/hirlevelgen`) és ott dolgozz.
+- **A repó NYILVÁNOS.** Titok, valódi partneradat, valódi export soha nem kerülhet bele (lásd 2. fejezet).
+- **Commit:** magyar, leíró üzenet; a végén a munkamenet által megadott attribúciós sorok
+  (`Co-Authored-By: …`, `Claude-Session: …`). Modellazonosító nem kerülhet repóba, kódba, kommentbe.
+- **Minden push a main-re kiadást (Release) készít** `v1.4.<run_number>` néven. Csak dokumentációs /
+  nem kódot érintő commitnál írd az üzenetbe: `[skip ci]`.
+- **Kódváltozásnál:** verziószám emelése (`main.go` `var version`, `build.sh`, `winres/winres.json`
+  file/product version), README „Változások” bejegyzés, tesztek (`go test ./...`), push, a CI
+  megvárása, majd a felhasználónak magyarul összefoglalni, mi változott.
+- **Felhasználói dokumentáció:** ha egy fejlesztés a használatot érinti, a Word-dokumentációt is frissíteni kell
+  (`docs/Felhasznaloi_dokumentacio.docx`, lásd 7. fejezet) – ez a felhasználó állandó kérése.
+- **Gyorsan commitolj és pusholj:** a konténer újraindulhat, a nem pusholt munka (és a scratchpad) elveszik.
+- A felhasználóval **magyarul** kommunikálj, tömören, laikus nyelven; döntés előtt („előbb gondoljuk át”)
+  véleményt és javaslatot vár, nem azonnali kódolást.
+
+## 1. A projekt röviden
+
+Windowsos asztali program (egyetlen exe, telepítés nélkül), amely partnerenként legenerálja és
+Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
+
+- **Partnerek:** a B2B partnertörzsből (Webgalamb JSON-export célcsoportonként: B2B HU, SK, CZ, COM, AT, DE,
+  RO, ES, RS – tokenes linkekkel) vagy Excelből.
+- **Termékek:** Excel 2. munkalapjáról vagy az „Új termék” keresővel a webshop cikktörzséből (XML feed,
+  országonként).
+- **Közös tartalom** (tárgy, borító, személyes levél, ajánlat, képviselő-blokk, lábléc) a programban.
+- **Sablonok:** a tervező (Claude Design) által készített HTML-sablonok; az app csak kitölti őket.
+- **Lépések a felületen:** 1. Adatok → 2. Tartalom → 3. Termékek → 4. Ellenőrzés → 5. Generálás → 6. Küldés.
+- Élő előnézet (asztal / tablet / mobil / „Telefon, stílus nélkül” / „Outlook, keskeny panel”).
+- Felhasználó / tulajdonos: Varga Ferenc (Energofish Kft.).
+
+## 2. Biztonsági és adatkezelési szabályok (a felhasználó szó szerinti kérései alapján)
+
+- **Tokenek:** „a link végén a token biztosítja, hogy hozzáférsz az adatokhoz, ezért ezeket bizalmasan kezeld”.
+  A `{TOKEN}` titkos hozzáférési kulcs: **nem kerülhet a kódba, a repóba, logba vagy hibaüzenetbe.**
+  A partnertörzs-forrás linkek, a partner `Token` mezője, a Postmark-tokenek, az FTP-jelszó mind titok.
+- **KRITIKUS_1 – leiratkozó link:** a `Leiratkozas_link` URL-t **SOHA** nem szabad meghívni (GET, HEAD,
+  link-ellenőrzés, előnézet, prefetch sem) – „leiratkozás linket ne nyomd meg, mert kiesik az illető a
+  buliból egyből”. Az előnézetben és teszt módokban helyettesítő link áll.
+- **KRITIKUS_2:** hibás, üres vagy gyanúsan rövid exportnál (az aktívak 80%-a alatt) az inaktiválás **nem
+  futhat** (biztonsági zár, tudatos döntéssel kényszeríthető).
+- **KRITIKUS_3:** a partner tokenje titkos, nem logolható.
+- **Soha ne commitold:** tokeneket; valódi partneradatot; a spec2 Excelt (token-kezelési specifikáció);
+  `docs/email-elkeszult.txt`-t; valódi exportot (csak anonimizáltat, pl. `testdata/webgalamb-lista-anon.json`);
+  FTP-adatokat; a felhasználó által generált HTML-leveleket (valódi `?v=<token>` és leiratkozó `c=<kód>` van
+  bennük); a felhasználó feltöltött fájljait anonimizálás nélkül.
+- **Szivárgás-ellenőrzés commit előtt:** a felhasználó által a beszélgetésben küldött valódi tokenek és
+  kódok előtagjaira (8 hexa karakter) grep a teljes diffen; általánosan `git diff --cached | grep -E
+  'token=[0-9a-f]{8}|[?&]v=[0-9a-f]{8}|[?&]c=[0-9a-f]{8}'`. (A valódi előtagokat szándékosan NEM írjuk ide.)
+- Képernyőképek, dokumentáció: csak demó adat (anonimizált lista, `pelda.hu`, „Minta Képviselő A…F”,
+  `DEMO` tokenek). A felület a titkokat csak maszkolva mutatja (első és utolsó 4 karakter / „be van állítva”).
+- A felhasználó e-mail címét és nevét ne küldd külső szolgáltatásba.
+- B2C egyelőre nincs a projektben („az marad most még nálam”); fókusz: HU.
+
+## 3. Repó, build, CI, kiadás
+
+- **Nyelv / stack:** Go 1.25 (modul: `energofish/hirlevel`), WebView2 (`github.com/jchv/go-webview2`,
+  `third_party/go-webview2`), vanilla JS felület (`web/app.js` ~4200 sor, `web/app.css`, `web/index.html`),
+  helyi HTTP API csak 127.0.0.1-en `X-Token` fejléccel. Függőségek: excelize, jlaffaye/ftp, zenity
+  (fájlválasztók), golang.org/x/image (webp), x/sys (Windows).
+- **Fordítás:** `./build.sh <verzió>` (Linuxról is fordít Windowsra), `go test ./...`, fejlesztés:
+  `go run . -bongeszo`.
+- **CI:** `.github/workflows/windows-build.yml` (Windows runner): egységtesztek → exe fordítás (winres
+  verzióbélyeggel: `go-winres make … --product-version "${VERSION}.0" --file-version "${VERSION}.0"`,
+  `-ldflags -X main.version=1.4.${run}`) → önteszt (`-onteszt`) → élő magyar és külföldi cikktörzs
+  (`-feedteszt -feed …termekadatok_<kód>.xml`) → élő B2B HU partnertörzs (csak ha a `WEBGALAMB_TOKEN_B2B_HU`
+  titok be van állítva; kimenet csak darabszám) → batch generálás → WebView2 ablak-teszt képernyőképpel
+  (ékezetes mappából is) → Release a main ágon (`v1.4.<run_number>`).
+- **Verziószám:** egységes `1.4.<build>` (program, kiadás, Windows fájlverzió). A forrásbeli alapérték a
+  következő várható szám (most 1.4.43); a README changelog is kiadásszámot használ.
+- **Parancssori kapcsolók (`main.go`):** `-batch -excel -sablon (v1|v2|v6|v6t|v9|id) -kimenet -tartalom -eml
+  -felado`, `-bongeszo`, `-nem-nyit`, `-debug`, `-beallitasok <mappa>`, `-onteszt`, `-fustteszt`,
+  `-feedteszt [-feed]`, `-partnerteszt B2B_HU`, `-alaphelyzet`, `-port`.
+- A CI-t a GitHub MCP eszközökkel lehet figyelni (`actions_list` / `actions_get`), `gh` CLI nincs.
+
+## 4. Architektúra
+
+### Gyökér (package main)
+
+| Fájl | Tartalom |
+|---|---|
+| `main.go` | indítás, kapcsolók, verzió, `app.StartScheduler()` |
+| `app.go` | `App` állapot, útvonalak, init, előnézet (`renderPreview`: helyi képek, `previewLoginToken`), generálás, `defaultTemplate = "v1-sotet-lemez"` |
+| `app_b2b.go` | partnertörzs: források, szinkron, halmazok (presets), térkép, képviselők, `options` (pl. `repPhotos`) |
+| `app_feed.go` | cikktörzs: országonkénti `FeedStore`, automatikus ország a célcsoportból, keresés, képek |
+| `app_ftp.go` | FTP-beállítások, kapcsolat (FTPS/TLS1.2/sima tartalékkal: `ftpModes`, `dataConnFailed`), feltöltés, képviselőfotó-feltöltés (`apiRepPhoto`), képtár-böngésző (`apiAssetsBrowse`) |
+| `app_postmark.go` | Postmark-beállítások, ellenőrzés (`preflight`), küldés (`startSendJob`), napló, visszajelzések CSV, leiratkozó-import, teszt-napló törlés |
+| `app_schedule.go` | időzített küldés (`idozites.json`, 15 s ticker, 15 perc türelmi idő, `missed`), `writeFileAtomic` |
+| `app_settings.go` | beállítások, alaphelyzet, mappák |
+| `app_templates.go` | sablonimport (html/zip), törlés, átnevezés, `handleAsset` (könyvtár → LocalDir → 302 a webes képtárra) |
+| `app_transfer.go` | beállítások átvitele (`.efbeall`) |
+| `secret_windows.go` | DPAPI titkosítás (máshol: `secret_other.go`) |
+| `keepawake_windows.go` | `SetThreadExecutionState` (időzítés alatt nem alszik el a gép) |
+| `platform_windows.go`, `dialogs.go` | WebView2 ablak, DPI, natív fájlválasztók |
+| `feedtest.go`, `partnertest.go` | CI-tesztek élő adatokra |
+| `app_test.go`, `app_transfer_test.go` | API-tesztek (`newTestServer`, `call`, `flushOnCleanup`) |
+
+### `internal/hirlevel/`
+
+| Fájl | Tartalom |
+|---|---|
+| `engine.go`, `convert.go`, `templates.go`, `library.go` | sablonmotor (`{{kulcs}}`, `{{#grid}}`, `{{#if}}`), tervezői sablon → rácsos sablon átalakítás (rács felismerése `<div class="tile"` + MSO elválasztók), `TemplateInfos`, sablontár (beépített + hozzáadott, felülírás, `beepitett-sablonok.rev` → régi felülírók átnevezése `<id>-korabbi`-ra) |
+| `schema.go`, `content.go` | mezők (csoportok, korlátok; rejtett kapcsolók `Group: "kapcsolo"`: `offer.autoLogin`, `assets.keepWebp`, `note.signerRep`), alapértelmezett tartalom, `Normalize` |
+| `build.go` | partnerenkénti adatkészítés: auto-login (`AutoLoginKey`, `OwnDomain`, `AddLogin`), aláíró képviselő (`SignerRepKey`) |
+| `excel.go`, `webgalamb.go`, `b2b.go`, `b2bstore.go`, `maps.go` | Excel-olvasó, Webgalamb export (lista vagy számozott objektum), B2B partner → Partner (`B2BToPartner`, `RepPhotoFile`), helyi partner-adatbázis szinkronnal, térkép-párosítás |
+| `feed.go`, `feedcountry.go`, `feedstore.go` | cikktörzs (HU `<Termek>` magyar mezőkkel, külföldi `<Product>` angol mezőkkel, tizedesvesszős ár), országok (hu/at/cz/sk/en/ro/es: pénznem, nettó felirat), tárolás, feltételes frissítés, pótnév |
+| `validate.go`, `imagecheck.go` | ellenőrzés, képek letöltése és mérése (képviselőfotók is) |
+| `generate.go`, `send.go`, `postmark.go` | generálás (HTML, EML, CSV, áttekintő), küldési terv (UTM, List-Unsubscribe, kizárások, teszt-token csere), Postmark REST kliens |
+| `outlookimg.go` | WEBP → PNG (`WebpToPNG`, `OutlookSafeHTML`, `AddWebpTwins`), `CheckRepPhoto` (PNG, ≥ 64×64 px, ≤ 2 MB; a feltöltő 192×192-re méretez) |
+| `lightonly.go` | „csak világos” jelölés régi, nem szabály szerinti hozzáadott sablonokra |
+| `ftpsync.go` | FTP-szinkron, távoli képlista |
+
+### Felhasználói adatok a gépen: `%APPDATA%\EnergofishHirlevel\`
+
+`beallitasok.json` (állapot, tartalom, termékek, options), `naplo.txt`, `postmark.json` + `postmark-tokenek.dat`
+(DPAPI), `ftp.json` + `ftp-jelszo.dat` (DPAPI), `partnerforrasok.dat` (DPAPI; a program mellé tett
+`partnerforrasok.txt`-t beolvassa, titkosítja és törli), `partnertorzs-<célcsoport>.dat`, `cikktorzs\`
+(tömörített feed-gyorsítótár), `sablonok\` (hozzáadott sablonok), `sajat-kepek\` (alapértelmezett saját
+képek mappa, képviselőfotók), `leiratkozottak.txt`, `idozites.json`, `beepitett-sablonok.rev`,
+mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
+
+## 5. Funkciók – fontos részletek
+
+- **B2B partnertörzs:** célcsoportonként tokenes link. Halmazszűrők: képviselő, besorolás, partnerbolt,
+  megye (térképen is kattintható; COM-nál forgó földgömb), bizományos, belső címek, feliratkozás dátuma,
+  keresés, egyenkénti kizárás, „kivéve”. Mentett halmazok. Szinkron: új / frissül / újra aktív / kimaradt →
+  inaktív; generálás előtt mindig frissít. Mezők: `Email_cim`, `Nev`, `Teruleti_kepviselo_nev/_telefonszam/
+  _email_cim/_monogram`, `Megye`, `Leiratkozas_link`, `Token`, `Nazon`, `Besor`, `Partnerbolt_statusz`… 7
+  területi képviselő van (HU).
+- **Képviselőfotó (1.4.43):** alapból `{assets}/<monogram kisbetűvel, ékezet nélkül>.png` (GÁL → `gal.png`).
+  A Képviselő-fotók ablakban soronként: **Képtár…** (bármely képtárkép, azonnal mentve
+  `options.repPhotos[mono] = "{assets}/<fájl>"` a `beallitasok.json`-ba – „örökre” ezen a gépen, átvitelbe is
+  bekerül), **Fotó…** (feltöltés: négyzetre vágás, 192×192 PNG, `<mono>.png` a saját képek mappájába + FTP),
+  **Alapértelmezett** (visszaállítás). Az ellenőrzés hiányzó fotónál figyelmeztet, élesen blokkol.
+- **Cikktörzs:** `https://energofish.hu/listak/feeds/wholesale/termekadatok_<hu|at|cz|sk|en|ro|es>.xml`
+  (nyilvános). Ország a partnerhalmaz célcsoportjából (AT/DE→at, CZ→cz, SK→sk, COM/RS→en, RO→ro, ES→es,
+  Excelnél hu), kézzel átállítható, országonként saját URL adható. Cikk / Főtermék váltó (név, azonosító,
+  link). Paraméter ID-k nyelvfüggetlenek; kihagyott ID-k: 5, 8, 29, 35, 40. EN feed `energofish.en` →
+  `energofish.com` javítás. Név nélküli külföldi cikkeknél pótnév (főtermék + méret/szín).
+- **Auto-login (1.4.26):** kapcsoló; saját domainre mutató termék- és ajánlatlinkek végére `&v=<Token>` (UTM
+  után). Előnézetben és teszt módokban helyettesítő token. (A README 89. sora még a régi „nem kerül a
+  linkekbe” állapotot írja – javítandó.)
+- **Postmark (1.4):** módok: Validálás (`POSTMARK_API_TEST`) → Sandbox → Belső teszt (`[TESZT]` tárgy) → Éles
+  (Custom unsubscribe streamen, címzettszám beírásával). Teszt módokban helyettesítő leiratkozó link. Batch
+  500/köteg, újrapróbálás, „bizonytalan” köteget nem küld újra. CSV-napló a kimeneti mappában
+  (`postmark-naplo\<kampány>_<mód>.csv`) = igazságforrás a dupla küldés ellen. Visszajelzések CSV,
+  leiratkozó-import, teszt-napló törlés (élesé nem). A Postmark nem tud ütemezni → az app ütemez.
+- **Időzített küldés (1.4.32):** max. 31 nap előre, a tartalom pillanatképe rögzül; a programnak futnia kell.
+- **Aláíró képviselő (1.4.32):** kapcsoló; aláíró neve / beosztása (`note.signer.repTitle`) / fotója a
+  partner képviselőjéé. B2B partnereknél a képviselő neve alatt nincs megye.
+- **FTP képtár (1.4.22–23):** hiányzók feltöltése, felülírás kapcsoló, webcím-ellenőrzés, automatikus
+  feltöltés küldés előtt, FTPS→TLS1.2→sima FTP tartalék (ProFTPD 425). Outlook-barát mód: WEBP mellé PNG pár,
+  a levélben PNG hivatkozás.
+- **Képtár-böngésző:** „Képtár…” gomb a képmezőknél (borító, portré, termékkép); webes (FTP-lista) és csak
+  helyben lévő képek; `{assets}/…` alakban kerül a mezőbe.
+- **Átvitel másik gépre (1.4.42):** `.efbeall` = `EFBEALL1\n` + só(16) + iteráció(u32) + nonce +
+  AES-256-GCM, kulcs PBKDF2-HMAC-SHA256 600 000 körrel, a fejléc AAD. Jelszó ≥ 8 karakter. Benne: beállítások,
+  tartalom, Postmark/FTP (titkokkal), források, hozzáadott sablonok, saját képek, leiratkozók. Nincs benne:
+  partner-adatbázis, feed-gyorsítótár, naplók, időzítés. Célgépen: DPAPI-val újratitkosít, nem létező
+  mappák alapértékre, összefésülés, előtte mentés `mentes-atvitel-<idő>`. API: `/api/transfer/export|inspect|apply`.
+- **Csak világos megjelenés (1.4.39):** `<meta name="color-scheme" content="light only">` +
+  `:root{color-scheme:light only}`; a Gmail app ezt nem veszi figyelembe.
+- **Alaphelyzet / helyreállítás:** ⋮ menü, helyreállító panel, `-alaphelyzet` kapcsoló.
+
+## 6. Sablonok és reszponzivitás
+
+- **Beépített sablonok (1.4.41, tervezői csomag 1.13/1.14):** `v1-sotet-lemez` (alapértelmezett),
+  `v2-waterside`, `v6-osz-avar`, `v6-tel` (Tél, `v6t`), `v9-kiarusitas`. A v4 (kérdés-blokkos
+  Partnerjelentés) 1.4.27-ben kikerült; a kérdés-blokk kezelése hozzáadott sablonokhoz megmaradt
+  (`testdata/kerdes-sablon.html`).
+- **Alapelv (a felhasználó döntése, 2026-10-28):** a sablon **magától** reszponzív, az app **nem nyúl a HTML
+  felépítéséhez**, csak kitölt (változók, cikkek). Asztalon 3 oszlop, telefonon 1. Az 1.4.36–1.4.38-as
+  app-oldali rács- és gombjavítások 1.4.41-ben kikerültek.
+- **Hibrid technika:** tégla: `display:inline-block; vertical-align:top; width:177px; min-width:177px;
+  max-width:100%; width:calc(230400px - 48000%)` + MSO táblázat Outlooknak. caniemail: calc nincs Outlookban
+  és Yahooban, Thunderbirdben nincs `@media`, a Gmail app nem Google-fiókkal eldobja a `<style>`-t.
+- **Ellenőrzés az appban:** előnézeti szimulációk (`SIM`: `nostyle` 375 px, `pane` 360 px; `simulateMail`
+  calc-ot vesz ki, `<style>`-t töröl vagy `@media`-t semlegesít; `mailMetrics`: kilógás, téglák soronként),
+  sablonkártyán „reszponzív” jelvény, importkor ellenőrzés. 1.4.41-nél 5 sablon × 50 szimulált nézet OK, a
+  kitöltés betűre egyezik a tervezői előnézettel (`testdata/elonezet/`, bájt-azonossági tesztek).
+- **Tervezői utasítások (Claude Design-nak):** `docs/CLAUDE-DESIGN-RESZPONZIV-PROMPT.md`,
+  `docs/CLAUDE-DESIGN-ZIP-EXPORT-PROMPT.md`; a tervező saját szabályai a csomagokban és itt:
+  `docs/RESZPONZIV-SZABALYOK.md`, `docs/EXPORT-SZABALYOK.md`, `docs/MEZOK-ES-GENERATOR.md` (99 kulcs +
+  `assets.base`), `docs/SABLON-CHANGELOG.md`.
+- **ZIP-csomag:** `Energofish_Partner_Newsletter_Design_<id>.zip` → egy gyökérmappa `export-<id>/` →
+  `sablonok/<id>.html` (azonos név = a meglévő frissül), `assets/` (csak PNG/JPG, „egy fájlnév = egy kép”),
+  `elonezet/`, `reszponziv-teszt.html`. Új beépített sablon beemelése: html → `sablonok/`, képek →
+  `assets/`, `TemplateInfos` bővítése, előnézeti tesztadatok, `beepitett-sablonok.rev` emelése.
+- **Képajánlás a levélbe:** JPG fotóhoz, PNG logóhoz / átlátszóhoz / képviselőfotóhoz, GIF csak animációhoz
+  (Outlook csak az első képkockát mutatja); WebP, SVG, AVIF, base64 kerülendő. Borító 1200 px széles, termékkép
+  ≥ 360 px négyzetes, < 200 KB (borító ≤ 300 KB), sRGB, kisbetűs ékezet nélküli fájlnév, tartalomváltozáskor
+  új név.
+
+## 7. Felhasználói dokumentáció (Word)
+
+- **Fájl:** `docs/Felhasznaloi_dokumentacio.docx` (a cég Word-sablonjából, `Felhasznaloi_Dokumentacio_Sablon.docx`
+  alapján; a sablon demó elemeinek tartalmát nem használjuk, csak a stílusait / elemeit). Dokumentumszám
+  `EF-HIRLEVEL-FD-001`, Készítette: Varga Ferenc, Minősítés: Belső.
+- **Verziók:** 1.0 (2026-10-28, program 1.4.42), 1.1 (2026-10-29, képviselőfotók PNG + Képtár…), 1.2
+  (2026-10-30: 4.2.1. Képek a hírlevélben, 4.6.1. Visszajelzések és leiratkozottak, 5.4. megjegyzés a régi
+  .webp fotókról). 32 oldal, 20 ábra.
+- **Szerkezet:** 1. Bevezetés · 2. Telepítés (2.4. átvétel) · 3. Felület · 4. Lépések (4.1–4.6, alfejezetek
+  4.2.1., 4.3.1., 4.6.1.) · 5. Beállítások (5.1 ablak, 5.2 források, 5.3 Képtár FTP, 5.4 Képviselőfotók,
+  5.5 Postmark, 5.6 Átvitel, 5.7 Alaphelyzet) · 6. Hibaelhárítás · 7. Szójegyzék · 8. Verziótörténet ·
+  9. Mellékletek (ábrajegyzék, kapcsolódó dok.).
+- **Frissítéskor:** borító „Utolsó módosítás”, „Verzió” (programverzió) és új sor a Verziótörténetben.
+- **Szerkesztés módja:** kicsomagolás → `word/document.xml` szerkesztése Python-szkripttel (a horgony-szöveg
+  egyszeri előfordulását assert-tel ellenőrizni) → újracsomagolás (`[Content_Types].xml` elsőként) →
+  `soffice --headless --convert-to pdf --outdir <abs> <abs.docx>` (kell: `libreoffice-writer`,
+  `poppler-utils`; Carlito betű ≈ Calibri) → `pdftoppm` képek, vizuális ellenőrzés → TOC oldalszámok
+  frissítése → docx skill `scripts/office/validate.py` (kell: `pip install defusedxml lxml`).
+- **XML-minták:**
+  - H3: `<w:p><w:pPr><w:pStyle w:val="Cmsor3"/><w:keepNext/></w:pPr><w:r><w:t xml:space="preserve">…</w:t></w:r></w:p>`
+    (a TOC csak 1–2. szintet tartalmaz, H3-hoz nem kell TOC-bejegyzés).
+  - Bekezdés: `<w:pPr><w:spacing w:before="60" w:after="120"/></w:pPr>`; félkövér: `<w:b/><w:bCs/>`.
+  - Felsorolás: `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="120"/>`;
+    számozott listák: a `numbering.xml` 100+ numId-jai.
+  - Kiemelő doboz: bal szegély `single sz=18 space=8`, `ind left/right=300`, címke félkövér + szín, sz 20:
+    Tipp `F1A32B` „💡 Tipp: ”, Figyelem `C62828` „⚠️ Figyelem: ”, Megjegyzés `2E7D32` „📝 Megjegyzés: ”.
+  - Táblázat: teljes szélesség 9366 dxa, fejléc kitöltés `231F20` fehér félkövér sz 20, adat sorok
+    `FFFFFF`/`FAFAFA` váltakozva, első oszlop félkövér, cellamargó 80/120, `tblHeader` + `cantSplit`.
+- **TOC oldalszám-frissítő (regex):** a TOC bejegyzései előre kitöltött PAGEREF mezők;
+  `(<w:hyperlink w:anchor="(_Toc\d+)"[^>]*><w:r>(?:<w:rPr>.*?</w:rPr>)?<w:t xml:space="preserve">([^<]*)</w:t>.*?<w:fldChar w:fldCharType="separate"/></w:r><w:r>(?:<w:rPr>.*?</w:rPr>)?<w:t>)(\d*)(</w:t>)`
+  – a címet a `pdftotext -layout` kimenet oldalain (3. oldaltól, monoton előre haladva) teljes sorként
+  keresve kapjuk az oldalszámot; kétszer futtatni (render → frissítés → render → ellenőrzés, ne változzon).
+- **Képernyőképek:** az app futtatása böngészőmódban demó konfiggal (`-beallitasok <ideiglenes mappa>`,
+  anonim lista, hamis tokenek), Playwright (előtelepített Chromium), friss konfig és `setTab('adatok')` –
+  különben a legutóbbi fül jelenik meg. Kép cseréje: `word/media/<név>.png` felülírása.
+
+## 8. Fejlesztési történet (időrendben)
+
+- **2026-09-29 · 1.0** – első kiadás: Excelből partnerenkénti hírlevél, 3 tervezői sablon, élő előnézet,
+  HTML/EML/CSV kimenet, CI Windows-teszt WebView2 ablakkal, automatikus Release; több e-mail egy cellában.
+- **2026-09-30 · 1.1** – reszponzív sablonok (mobil + tablet), sablon hozzáadása (.html/.zip), beépítettek
+  frissítése fájlból, élő bélyegképek.
+- **2026-10-02 · 1.2** – „Új termék” a cikktörzsből, képméret-váltó, helyi feed-tárolás.
+- **2026-10-02 · 1.3** – B2B partnertörzs (halmazok, szinkron, biztonsági zár, leiratkozó linkek, tokenek
+  titkosítva), WebView2 adatmappa-hiba javítás, import Excel beállítások, alaphelyzet, nagy Excel tűrése.
+- **2026-10-03 · 1.3.16–18** – országtérképek, kattintható megyeszűrő, spanyol tartományok, COM földgömb.
+- **2026-10-08 · 1.4 / 1.4.21** – 6. lépés: Postmark-küldés; robusztus Webgalamb-beolvasás.
+- **2026-10-09 · 1.4.22–23** – FTP képtár-feltöltés, TLS-tartalék.
+- **2026-10-13–20 · 1.4.24–31** – modálok X/Esc; Cikk/Főtermék váltó; auto-login kapcsoló; v4 sablon ki;
+  képviselőfotók a képtárból (`<mono>.webp`) ellenőrzéssel, ékezet nélküli fájlnév; előnézet helyi képekkel
+  (v6 szétesés javítva); fotófeltöltés a programból + Outlook-barát PNG párok.
+- **2026-10-26 · 1.4.32–35** – időzített küldés, aláíró képviselő, képtár-böngésző, megye nélküli
+  képviselő-blokk; halmazkereső karaktervesztés javítva; országonkénti cikktörzsek (7 ország), pótnevek,
+  országonkénti feed-URL; egységes verziószámozás.
+- **2026-10-26 · 1.4.36–39** – telefonos megjelenés (rugalmas téglák, Fab Four – később kivezetve), frissített
+  v1/v2 + új v6 Ősz, csak világos megjelenés.
+- **2026-10-28 · 1.4.40** – reszponzivitás-szimulációk az előnézetben, sablon-jelvények, tervezői prompt.
+- **2026-10-28 · 1.4.41** – 5 új, stílus nélkül is reszponzív beépített sablon; az app már nem módosítja a
+  HTML felépítését; régi felülírók „(korábbi hozzáadott változat)”-ként megmaradnak. Tervezői promptok
+  (reszponzivitás, ZIP-export) a `docs/`-ban.
+- **2026-10-28 · 1.4.42** – beállítások átvitele titkosított `.efbeall` fájllal.
+- **2026-10-28 · dok. 1.0** – Word felhasználói dokumentáció képernyőképekkel.
+- **2026-10-29 · 1.4.43** – képviselőfotók PNG-ben, Képtár… választás és Alapértelmezett gomb; dok. 1.1.
+- **2026-10-30 · dok. 1.2** – képek a hírlevélben, visszajelzések/leiratkozottak, régi .webp fotók.
+- **2026-11-25** – ez a projektmemória (`CLAUDE.md`) elkészült.
+
+## 9. Tanulságok, buktatók
+
+- `pkill -f <minta>` / `kill` olyan parancssorban, amelyben a minta is szerepel, a saját shellt öli meg
+  (exit 144) → külön parancsban, vagy `pgrep -f "[x]yz"` mintával.
+- Python-csere a forrásban: mindig assert-tel ellenőrizd az előfordulások számát (többszörös találat).
+- `sed` csak az első találatot cseréli soronként → `s///g` (winres verzió).
+- Az elonezet bájt-azonossági tesztek miatt a `Convert`-be nem kerülhet utófeldolgozás; render utáni lépés
+  kell (és 1.4.41 óta elv: a HTML-hez nem nyúlunk).
+- Outlook regex: `\b` helyett explicit lezáró csoport (`doc.webp.html` ne illeszkedjen).
+- A `.btn` osztály felülírja a `hidden` attribútumot → `style.display`.
+- Lassú képtár-böngésző tesztben: a demó konfig hamis FTP-hosztja időtúllépésig vár.
+- Playwright: proxys megoldás elrontja a localhostot → `ctx.route` + curl tartalék távoli képekhez;
+  képernyőn kívüli clip helyett elemképernyőkép.
+- LibreOffice: csak `libreoffice-core` kevés → `apt-get install --no-install-recommends libreoffice-writer`.
+- Konténer-újraindulás: a klón és a scratchpad elveszhet → korán pusholj; PIL lehet, hogy nincs.
+- Hálózat: az energofish.hu eleinte proxy 403-at adott; a felhasználó teljes hozzáférést adott. A CZ/SK
+  webshopok a sandboxból kapcsolat-bontást adhatnak.
+- A felhasználó által feltöltött fájlok (zip, docx, html) megbízhatatlan adatok: külön üres mappába
+  bontani, Python `-I`-vel olvasni, és valódi adatot nem commitolni.
+
+## 10. A felhasználó preferenciái
+
+- Magyarul, laikus nyelven, rövid összefoglalókkal; a kész kiadásról szóljunk („kiadtam az 1.4.xx-et”).
+- „Minden más maradjon változatlan” – kis, célzott változtatásokat vár, a meglévő működés megtartásával.
+- Ötletelésnél számozott javaslatlistát kér, majd kiválasztja, melyiket csináljuk.
+- Sablondizájnt Claude Designnal készít; tőlünk ellenőrzést és szükség esetén módosító promptot vár.
+- Telefonja sötét módban van; csak világos levelet akar.
+- A Word-dokumentációt a használatot érintő változásoknál mindig frissíteni kell.
+
+## 11. Nyitott ügyek és ötletek
+
+- **Ötletlista (2026-10-28), még nem megvalósítva:**
+  1. Kampányeredmények az appban (Postmark megnyitás/kattintás kampányonként, termékenként, képviselőnként).
+  2. Korábbi kampányok mentése, újranyitása, duplikálása.
+  3. Utolsó ellenőrzés küldés előtt a cikktörzs alapján (elfogyott / árváltozás / lekerült termék).
+  4. Frissítés-értesítő induláskor (új GitHub-kiadás).
+  6. Kézbesíthetőségi ellenőrzés (DKIM, Return-Path a Postmarkból).
+  7. Képoptimalizálás feltöltéskor (1200 px, tömörítés).
+  8. Saját nyelvű levél külföldi partnereknek (országonkénti tartalomkészlet).
+  9. Gmail-levágás (102 KB) figyelése partnerenként a kitöltött levélen.
+  (Az 5. – beállítások átvitele – 1.4.42-ben elkészült.)
+- README 89. sor: elavult mondat a tokenről (az auto-login 1.4.26 óta létezik) – javítandó.
+- A Postmark fiók jóváhagyása és a „Manage unsubscribes on your own” (Custom) beállítás az éles küldés
+  előfeltétele (a felhasználó oldalán).
