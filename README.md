@@ -175,7 +175,7 @@ A **Beállítások › Állapot-ellenőrzés** (vagy a ⋮ menü) **Ellenőrzés
 - **Képtár** – a webcímről letölthető-e a logó; az FTP-bejelentkezés és a képtár mappájának listázása (titkosított-e a kapcsolat).
 - **Postmark** – érvényes-e a token, elérhető-e az üzenetfolyam, és éles küldéshez „Custom”-e a leiratkozás-kezelés.
 
-Semmit nem módosít: a partnertörzs egy ideiglenes mappába töltődik le, a gépen lévő adatbázishoz és a leiratkozó linkekhez nem nyúl, token és jelszó nem kerül a jelentésbe. A **Mentés PDF-be…** a jelentést PDF-fájlba menti (a Windowsba épített Microsoft Edge nyomtatja).
+Semmit nem módosít: a partnertörzs egy ideiglenes mappába töltődik le, a gépen lévő adatbázishoz és a leiratkozó linkekhez nem nyúl. A jelentés minden tételnél megmutatja a vizsgált pontos címet, a végén „Használt címek” összesítővel – így továbbküldhető a webfejlesztőknek; a partnertörzs-exportok tokenje csak rövidítve (első és utolsó 4 karakter) szerepel, jelszó és Postmark-token nem kerül bele. A **Mentés PDF-be…** a jelentést PDF-fájlba menti (a Windowsba épített Microsoft Edge nyomtatja); ha a PDF nem készül el, HTML-be ment, és a naplóba írja az okát.
 
 ## Levélméret és Gmail-levágás (1.4.44)
 
@@ -278,6 +278,8 @@ A program ellenőrzi a sablont: ismeretlen `{{mezőt}}` használó fájlt nem ve
 
 A verziószám a kiadás száma (`v1.4.<build>`): ugyanez látszik a programban, a kiadás címében és a Windows-fájltulajdonságokban. (A régebbi, 1.4.1–1.4.15 belső számokat ez a lista már a kiadás számával mutatja.)
 
+**1.4.46** – Állapot-ellenőrzés: a jelentésben (a felületen és a PDF-ben is) ott vannak a vizsgált pontos címek és a „Használt címek” összesítő (a partnertörzs tokenje rövidítve); a PDF-készítés megbízhatóbb (ideiglenes helyre nyomtat, a régi fej nélküli móddal is próbálkozik, a hibát a naplóba írja), és ha mégsem sikerül, a jelentés HTML-ben mentődik. Új önteszt: `-pdfteszt <fájl>`. Felhasználói dokumentáció 1.5.
+
 **1.4.45** – **Állapot-ellenőrzés** (Beállítások › Állapot-ellenőrzés, a ⋮ menüből is): egy gombnyomással megvizsgálja a partnertörzs-forrásokat (célcsoportonként), mind a hét cikktörzset, a képtár webcímét, az FTP-t és a Postmarkot, és kiírja, mi nem elérhető, mi hibás, és hol változott a formátum (új vagy hiányzó mezők, más szerkezet, gyanúsan kevés partner vagy cikk). Semmit nem módosít; a jelentés PDF-be menthető. A Kampányok ablakban és a Beállítások leírásaiban a szövegek nem törnek szó közepén. Felhasználói dokumentáció 1.4.
 
 **1.4.44** – **Kampányok:** a fejléc Kampány gombjával a mostani munka (közös tartalom, termékek, sablon, partnerhalmaz a feltételeivel, a küldés kampányneve) néven menthető, később újranyitható, duplikálható, átnevezhető és törölhető. **Levélméret (Gmail-levágás):** az Ellenőrzés lépésben partnerenként lemérhető a kész levél mérete; a 100 KB fölötti (a Gmail által levágott) és a határhoz közeli levelek listája előnézet-ugrással; a generálás és a küldés előtti ellenőrzés is figyelmeztet, a partnerek nevével. **Az Excel-bemenet kikerült:** a partnerek csak a B2B partnertörzsből, a termékek a cikktörzsből („Új termék”) jönnek; megszűnt az Excel betöltése, a minta Excel, az Import Excel beállítás és a parancssori `-batch -excel` mód. A kiadás mostantól helyben készül (`release.ps1`), és a forráskód zip-ben is mellékelve van.
@@ -377,7 +379,7 @@ Beállítások és napló: `%APPDATA%\EnergofishHirlevel\` (`beallitasok.json`, 
 
 ## Parancssor (haladóknak)
 
-`-bongeszo`: saját ablak helyett böngészőben nyílik meg. `-feedteszt [-feed <cím>]`: letölti és feldolgozza a cikktörzset, statisztikát és mintákat ír (a CI is ezzel ellenőrzi az élő feedet). `-partnerteszt B2B_HU`: a partnertörzs élő exportjának ellenőrzése (a token csak a `WEBGALAMB_TOKEN_B2B_HU` környezeti változóból jöhet; a kimenetben csak darabszámok vannak). A helyi kiadó szkript (`release.ps1`) is lefuttatja, ha a `WEBGALAMB_TOKEN_B2B_HU` környezeti változó be van állítva. (A korábbi `-batch -excel …` mód 1.4.44-ben kikerült.)
+`-bongeszo`: saját ablak helyett böngészőben nyílik meg. `-feedteszt [-feed <cím>]`: letölti és feldolgozza a cikktörzset, statisztikát és mintákat ír (a CI is ezzel ellenőrzi az élő feedet). `-pdfteszt <fájl.pdf>`: állapot-ellenőrzés a mentett beállításokkal, és a jelentés PDF-be (a kiadó szkript is lefuttatja). `-partnerteszt B2B_HU`: a partnertörzs élő exportjának ellenőrzése (a token csak a `WEBGALAMB_TOKEN_B2B_HU` környezeti változóból jöhet; a kimenetben csak darabszámok vannak). A helyi kiadó szkript (`release.ps1`) is lefuttatja, ha a `WEBGALAMB_TOKEN_B2B_HU` környezeti változó be van állítva. (A korábbi `-batch -excel …` mód 1.4.44-ben kikerült.)
 
 ---
 

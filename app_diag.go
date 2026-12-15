@@ -14,10 +14,12 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -33,6 +35,7 @@ type DiagItem struct {
 	Name    string   `json:"name"`   // pl. „B2B HU”, „Magyar (HU)”
 	Status  string   `json:"status"` // ok, warn, error, info
 	Summary string   `json:"summary"`
+	URL     string   `json:"url,omitempty"` // a vizsgált cím (a partnertörzs tokenje rövidítve)
 	Details []string `json:"details,omitempty"`
 	Millis  int64    `json:"millis"`
 }
@@ -59,6 +62,17 @@ func (a *App) diagClient() *http.Client {
 
 func safeMsg(s string) string { return maskEmails(h.MaskSecrets(s)) }
 
+var tokenParamRx = regexp.MustCompile(`(?i)(token=)([0-9a-z]+)`)
+
+// maskSourceURL a partnertörzs-forrás címe a token rövidített alakjával („token=0123…cdef”): a cím
+// így megmutatható (pl. a webfejlesztőknek), de a token nem használható fel belőle.
+func maskSourceURL(src string) string {
+	return tokenParamRx.ReplaceAllStringFunc(src, func(m string) string {
+		sm := tokenParamRx.FindStringSubmatch(m)
+		return sm[1] + h.MaskToken(sm[2])
+	})
+}
+
 // runDiagnostics lefuttatja az összes ellenőrzést (párhuzamosan).
 func (a *App) runDiagnostics(ctx context.Context) *DiagReport {
 	start := time.Now()
@@ -70,6 +84,7 @@ func (a *App) runDiagnostics(ctx context.Context) *DiagReport {
 	var wg sync.WaitGroup
 	add := func(it DiagItem) {
 		it.Summary = safeMsg(it.Summary)
+		it.URL = maskEmails(it.URL)
 		for i := range it.Details {
 			it.Details[i] = safeMsg(it.Details[i])
 		}
@@ -146,7 +161,7 @@ func (a *App) runDiagnostics(ctx context.Context) *DiagReport {
 
 // diagB2B a célcsoport exportjának letöltése és ellenőrzése egy ideiglenes mappában.
 func (a *App) diagB2B(ctx context.Context, g h.B2BGroup, src string) DiagItem {
-	it := DiagItem{Group: "Partnertörzs", Name: g.Label}
+	it := DiagItem{Group: "Partnertörzs", Name: g.Label, URL: maskSourceURL(src)}
 	dir, err := os.MkdirTemp("", "allapot-partnertorzs")
 	if err != nil {
 		it.Status, it.Summary = "error", "ideiglenes mappa nem hozható létre: "+err.Error()
@@ -221,7 +236,7 @@ func (a *App) diagB2B(ctx context.Context, g h.B2BGroup, src string) DiagItem {
 
 // diagFeed a cikktörzs letöltése és feldolgozása (memóriában), mezőkitöltöttség-ellenőrzéssel.
 func (a *App) diagFeed(ctx context.Context, c h.FeedCountry, url string) DiagItem {
-	it := DiagItem{Group: "Cikktörzs", Name: c.Label}
+	it := DiagItem{Group: "Cikktörzs", Name: c.Label, URL: url}
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	req, err := http.NewRequestWithContext(cctx, http.MethodGet, url, nil)
@@ -233,13 +248,11 @@ func (a *App) diagFeed(ctx context.Context, c h.FeedCountry, url string) DiagIte
 	resp, err := a.diagClient().Do(req)
 	if err != nil {
 		it.Status, it.Summary = "error", "Nem elérhető: "+h.SafeNetErr(err)
-		it.Details = []string{"Cím: " + url}
 		return it
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		it.Status, it.Summary = "error", fmt.Sprintf("Nem elérhető: a szerver válasza HTTP %d.", resp.StatusCode)
-		it.Details = []string{"Cím: " + url}
 		return it
 	}
 	var cnt countingReader
@@ -247,7 +260,6 @@ func (a *App) diagFeed(ctx context.Context, c h.FeedCountry, url string) DiagIte
 	list, err := h.ParseFeed(&cnt)
 	if err != nil {
 		it.Status, it.Summary = "error", "Hibás vagy megváltozott formátum: "+err.Error()
-		it.Details = []string{"Cím: " + url}
 		return it
 	}
 	if v := strings.TrimSpace(resp.Header.Get("Last-Modified")); v != "" {
@@ -320,13 +332,13 @@ func (a *App) diagAssetsURL(ctx context.Context, base string) DiagItem {
 		return it
 	}
 	url := base + "/energofish-mark-light.png"
+	it.URL = base + "/"
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(cctx, http.MethodGet, url, nil)
 	resp, err := a.diagClient().Do(req)
 	if err != nil {
 		it.Status, it.Summary = "error", "Nem elérhető: "+h.SafeNetErr(err)
-		it.Details = []string{"Vizsgált kép: " + url}
 		return it
 	}
 	defer resp.Body.Close()
@@ -340,7 +352,7 @@ func (a *App) diagAssetsURL(ctx context.Context, base string) DiagItem {
 	default:
 		it.Status, it.Summary = "ok", "Elérhető, a képek letölthetők."
 	}
-	it.Details = []string{"Webcím: " + base}
+	it.Details = []string{"Vizsgált kép: " + url}
 	return it
 }
 
@@ -357,6 +369,11 @@ func (a *App) diagFTP(ctx context.Context) DiagItem {
 		it.Status, it.Summary = "error", "Nincs megadva az FTP-jelszó."
 		return it
 	}
+	port := s.Port
+	if port == 0 {
+		port = 21
+	}
+	it.URL = fmt.Sprintf("ftp://%s:%d%s (felhasználó: %s)", s.Host, port, s.RemoteDir, s.User)
 	cctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	c, secure, note, err := a.ftpConnect(cctx, s, pw)
@@ -402,6 +419,7 @@ func (a *App) diagPostmark(ctx context.Context, name, token string, live bool) D
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	c := a.postmarkClient(token)
+	it.URL = strings.TrimRight(c.BaseURL, "/") + "/message-streams/" + s.Stream
 	st, err := c.Stream(cctx, s.Stream)
 	if err != nil {
 		it.Status, it.Summary = "error", "Nem elérhető vagy hibás token: "+err.Error()
@@ -451,13 +469,18 @@ td{border-bottom:1px solid #E5E5E5;padding:2mm 2mm;vertical-align:top}td.n{width
 .pill{display:inline-block;padding:.5mm 2mm;border-radius:3mm;font-size:8.5pt;font-weight:700}
 .ok{background:#E7F4EA;color:#2E7D32}.warn{background:#FFF3DC;color:#9A5B00}.error{background:#FDE7E7;color:#C62828}.info{background:#EEF1F5;color:#455A64}
 ul{margin:1mm 0 0 4mm;padding:0;color:#444;font-size:9.5pt}.t{color:#999;font-size:8.5pt}
+.u{font-family:Consolas,"Courier New",monospace;font-size:8.5pt;color:#555;word-break:break-all;margin-top:1mm}
+.note{color:#666;font-size:9pt;margin-top:2mm}
 </style></head><body>
 <h1>Energofish Partnerhírlevél-generátor – állapot-ellenőrzés</h1>
 <div class="meta">{{when .Started}} · programverzió {{.Version}}{{if .Computer}} · gép: {{.Computer}}{{end}} · időtartam: {{secs .Millis}}</div>
 <div class="sum"><span class="pill ok">{{index .Counts "ok"}} rendben</span><span class="pill warn">{{index .Counts "warn"}} figyelem</span><span class="pill error">{{index .Counts "error"}} hiba</span><span class="pill info">{{index .Counts "info"}} tájékoztatás</span></div>
 {{$g := ""}}{{range .Items}}{{if ne .Group $g}}{{if $g}}</table>{{end}}{{$g = .Group}}<h2>{{.Group}}</h2><table>{{end}}
-<tr><td class="n">{{.Name}}</td><td class="s"><span class="pill {{.Status}}">{{label .Status}}</span></td><td>{{.Summary}}{{if .Details}}<ul>{{range .Details}}<li>{{.}}</li>{{end}}</ul>{{end}} <span class="t">{{secs .Millis}}</span></td></tr>
+<tr><td class="n">{{.Name}}</td><td class="s"><span class="pill {{.Status}}">{{label .Status}}</span></td><td>{{.Summary}}{{if .URL}}<div class="u">{{.URL}}</div>{{end}}{{if .Details}}<ul>{{range .Details}}<li>{{.}}</li>{{end}}</ul>{{end}} <span class="t">{{secs .Millis}}</span></td></tr>
 {{end}}{{if $g}}</table>{{end}}
+<h2>Használt címek</h2>
+<table>{{range .Items}}{{if .URL}}<tr><td class="n">{{.Group}} – {{.Name}}</td><td><div class="u">{{.URL}}</div></td></tr>{{end}}{{end}}</table>
+<div class="note">A partnertörzs-források tokenje rövidítve szerepel (első és utolsó 4 karakter): a token titkos hozzáférési kulcs, ezért nem kerül a jelentésbe. A teljes linkek a program Beállítások › Partnertörzs-források részében vannak. Jelszó és Postmark-token sem kerül a jelentésbe.</div>
 </body></html>`))
 
 func renderDiagHTML(rep *DiagReport) ([]byte, error) {
@@ -489,27 +512,57 @@ func findPDFBrowser() string {
 	return ""
 }
 
-// htmlToPDF a HTML-fájlt PDF-be nyomtatja a böngészővel (fej- és lábléc nélkül).
+// htmlToPDF a HTML-fájlt PDF-be nyomtatja a böngészővel (fej- és lábléc nélkül). A böngésző egy
+// ideiglenes, ékezet nélküli helyre ír, onnan másoljuk a cél helyére; ha az új fej nélküli mód nem ad
+// fájlt, a régivel is próbálkozik. A részletek a naplóba kerülnek.
 func htmlToPDF(ctx context.Context, browser, htmlPath, pdfPath string) error {
-	prof, err := os.MkdirTemp("", "allapot-pdf-profil")
+	work, err := os.MkdirTemp("", "allapot-pdf")
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(prof)
-	_ = os.Remove(pdfPath)
-	cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(cctx, browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-		"--user-data-dir="+prof, "--no-pdf-header-footer", "--print-to-pdf="+pdfPath, "file:///"+filepath.ToSlash(htmlPath))
-	hideWindow(cmd)
-	out, err := cmd.CombinedOutput()
-	if st, serr := os.Stat(pdfPath); serr == nil && st.Size() > 0 {
-		return nil
+	defer os.RemoveAll(work)
+	tmpPDF := filepath.Join(work, "jelentes.pdf")
+	var last string
+	for i, mode := range []string{"--headless=new", "--headless"} {
+		prof := filepath.Join(work, fmt.Sprintf("profil%d", i))
+		cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+		cmd := exec.CommandContext(cctx, browser, mode, "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+			"--disable-extensions", "--user-data-dir="+prof, "--no-pdf-header-footer", "--print-to-pdf="+tmpPDF,
+			"file:///"+filepath.ToSlash(htmlPath))
+		hideWindow(cmd)
+		// a program saját WebView2-beállításai (adatmappa stb.) ne hassanak a nyomtató böngészőre
+		for _, e := range os.Environ() {
+			if !strings.HasPrefix(strings.ToUpper(e), "WEBVIEW2_") {
+				cmd.Env = append(cmd.Env, e)
+			}
+		}
+		out, rerr := cmd.CombinedOutput()
+		cancel()
+		// a böngésző néha a kilépés után fejezi be az írást
+		for w := 0; w < 20; w++ {
+			if st, e := os.Stat(tmpPDF); e == nil && st.Size() > 0 {
+				break
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+		if st, e := os.Stat(tmpPDF); e == nil && st.Size() > 0 {
+			data, err := os.ReadFile(tmpPDF)
+			if err != nil {
+				return err
+			}
+			if err := os.WriteFile(pdfPath, data, 0o644); err != nil {
+				return fmt.Errorf("a PDF elkészült, de nem menthető ide: %s (%v)", pdfPath, err)
+			}
+			return nil
+		}
+		msg := strings.TrimSpace(string(out))
+		if len(msg) > 400 {
+			msg = msg[len(msg)-400:]
+		}
+		last = fmt.Sprintf("%s: %v %s", mode, rerr, msg)
+		log.Printf("PDF-nyomtatás sikertelen (%s, %s): %v %s", filepath.Base(browser), mode, rerr, msg)
 	}
-	if err == nil {
-		err = errors.New("nem készült PDF")
-	}
-	return fmt.Errorf("a PDF nem készült el: %v %s", err, strings.TrimSpace(string(out)))
+	return fmt.Errorf("a böngésző nem készítette el a PDF-et (%s)", last)
 }
 
 // apiDiagPDF a legutóbbi állapot-ellenőrzés mentése PDF-be (a hely a mentési ablakban választható).
@@ -544,17 +597,54 @@ func (a *App) apiDiagPDF(w http.ResponseWriter, r *http.Request) (any, error) {
 	if !strings.HasSuffix(strings.ToLower(path), ".pdf") {
 		path += ".pdf"
 	}
+	if err := a.writeDiagPDF(r.Context(), rep, path); err != nil {
+		// tartalék: a jelentés HTML-ben (böngészőben megnyitható, onnan nyomtatható / PDF-be menthető)
+		hp := strings.TrimSuffix(path, filepath.Ext(path)) + ".html"
+		if werr := os.WriteFile(hp, html, 0o644); werr == nil {
+			log.Printf("állapot-ellenőrzés: PDF helyett HTML: %v", err)
+			return map[string]any{"ok": true, "path": hp, "html": true, "pdfError": err.Error()}, nil
+		}
+		return nil, err
+	}
+	return map[string]any{"ok": true, "path": path}, nil
+}
+
+// writeDiagPDF a jelentés PDF-be írása a megadott helyre.
+func (a *App) writeDiagPDF(ctx context.Context, rep *DiagReport, path string) error {
+	browser := findPDFBrowser()
+	if browser == "" {
+		return errors.New("a PDF-hez a Microsoft Edge kell, de nem található ezen a gépen")
+	}
+	html, err := renderDiagHTML(rep)
+	if err != nil {
+		return err
+	}
 	tmp, err := os.MkdirTemp("", "allapot-html")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer os.RemoveAll(tmp)
 	hp := filepath.Join(tmp, "allapot.html")
 	if err := os.WriteFile(hp, html, 0o600); err != nil {
-		return nil, err
+		return err
 	}
-	if err := htmlToPDF(r.Context(), browser, hp, path); err != nil {
-		return nil, err
+	return htmlToPDF(ctx, browser, hp, path)
+}
+
+// runPDFTest a -pdfteszt kapcsoló: állapot-ellenőrzés a megadott beállításokkal, majd PDF a megadott
+// helyre – ugyanazzal az úttal, mint a felület „Mentés PDF-be…” gombja (mentési ablak nélkül).
+func runPDFTest(configDir, out string) error {
+	app, err := NewApp(configDir)
+	if err != nil {
+		return err
 	}
-	return map[string]any{"ok": true, "path": path}, nil
+	rep := app.runDiagnostics(context.Background())
+	for _, it := range rep.Items {
+		log.Printf("%s / %s: %s – %s", it.Group, it.Name, it.Status, it.Summary)
+	}
+	abs, err := filepath.Abs(out)
+	if err != nil {
+		return err
+	}
+	return app.writeDiagPDF(context.Background(), rep, abs)
 }

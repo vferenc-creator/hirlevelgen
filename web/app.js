@@ -3845,7 +3845,8 @@ function diagBody() {
       try {
         const x = await api('/api/diag/pdf');
         if (x.cancelled) return;
-        toast(`Mentve: ${x.path}`, 'ok', { timeout: 9000 });
+        if (x.html) toast(`A PDF nem készült el (${x.pdfError}), ezért a jelentést HTML-ben mentettem: ${x.path} – böngészőben megnyitva onnan nyomtatható vagy PDF-be menthető.`, 'warn', { timeout: 20000 });
+        else toast(`Mentve: ${x.path}`, 'ok', { timeout: 9000 });
         openPath(x.path);
       } catch (err) { toast(err.message, 'err', { timeout: 12000 }); }
     }) }, icon('download', 15), 'Mentés PDF-be…') : null;
@@ -3863,6 +3864,7 @@ function diagBody() {
           h('div', { class: 'diag-n', text: it.name }),
           h('span', { class: 'pill ' + (cls[it.status] || 'muted'), text: label[it.status] || it.status }),
           h('div', { class: 'diag-t' }, h('div', { text: it.summary }),
+            it.url ? h('div', { class: 'diag-u', text: it.url }) : null,
             (it.details || []).length ? h('ul', null, it.details.map(d => h('li', { text: d }))) : null)));
       }
     }

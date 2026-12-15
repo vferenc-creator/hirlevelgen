@@ -99,7 +99,7 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 - **Verziószám:** egységes `1.4.<n>` (program, kiadás, Windows fájlverzió). A forrásban mindig a legutóbbi
   kiadás száma áll (a `release.ps1` emeli); a README changelog is kiadásszámot használ. 1.4.43-ig az `<n>` a
   GitHub Actions futásszáma volt, azóta a helyi szkript folytatja a számozást.
-- **Parancssori kapcsolók (`main.go`):** `-bongeszo`, `-nem-nyit`, `-debug`, `-beallitasok <mappa>`, `-onteszt`, `-fustteszt`,
+- **Parancssori kapcsolók (`main.go`):** `-pdfteszt <fájl>`, `-bongeszo`, `-nem-nyit`, `-debug`, `-beallitasok <mappa>`, `-onteszt`, `-fustteszt`,
   `-feedteszt [-feed]`, `-partnerteszt B2B_HU`, `-alaphelyzet`, `-port`.
 - GitHub-műveletek a `gh` CLI-vel (`gh release list`, `gh run list`, `gh run cancel`).
 
@@ -119,7 +119,7 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 | `app_settings.go` | beállítások, alaphelyzet, mappák |
 | `app_templates.go` | sablonimport (html/zip), törlés, átnevezés, `handleAsset` (könyvtár → LocalDir → 302 a webes képtárra) |
 | `app_transfer.go` | beállítások átvitele (`.efbeall`) |
-| `app_diag.go` | állapot-ellenőrzés (`/api/diag/run`, `/api/diag/pdf`): partnertörzs ideiglenes `B2BStore`-ba (a valódi adatbázis érintetlen), 7 cikktörzs (`ParseFeed` memóriában, mezőkitöltöttség), képtár-webcím (logó letöltése), FTP, Postmark; jelentés `html/template` → PDF a beépített Edge-dzsel (`--headless=new --print-to-pdf`, `hideWindow`); titkok `MaskSecrets` + `maskEmails` |
+| `app_diag.go` | állapot-ellenőrzés (`/api/diag/run`, `/api/diag/pdf`): partnertörzs ideiglenes `B2BStore`-ba (a valódi adatbázis érintetlen), 7 cikktörzs (`ParseFeed` memóriában, mezőkitöltöttség), képtár-webcím (logó letöltése), FTP, Postmark; jelentés `html/template` → PDF a beépített Edge-dzsel (ideiglenes helyre, `--headless=new`, majd `--headless`; `WEBVIEW2_*` változók nélkül; `hideWindow`; hiba a naplóba, tartalék: HTML); a tételek `URL`-je (forrás: `maskSourceURL` → `token=0123…cdef`), „Használt címek” összesítő; titkok `MaskSecrets` + `maskEmails`; önteszt: `-pdfteszt <fájl>` (a `release.ps1` is futtatja) |
 | `app_campaigns.go` | kampányok: `kampanyok\<ÉÉÉÉHHNN-ÓÓPPMM-xxxx>.json` (tartalom, termékek, sablon, partnerhalmaz szűrője, Postmark-kampánynév; partneradat és token nincs benne), API `/api/campaigns[/save|open|duplicate|rename|delete]`; az aktuális kampány a `beallitasok.json` `campaign`/`campaignName` mezőjében |
 | `secret_windows.go` | DPAPI titkosítás (máshol: `secret_other.go`) |
 | `keepawake_windows.go` | `SetThreadExecutionState` (időzítés alatt nem alszik el a gép) |
@@ -301,6 +301,9 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
+- **2026-12-15 · 1.4.46** – a felhasználónál a PDF nem készült el („nem készült PDF”), helyben nem volt
+  reprodukálható (GUI-exe, valódi beállítások másolata, ékezetes út mind jó) → robusztusabb nyomtatás + naplózás
+  + HTML-tartalék; a vizsgált címek a jelentésben (dok. 1.5).
 - **2026-12-15 · 1.4.45** – állapot-ellenőrzés a Beállításokban (minden bemenet és kapcsolat, formátumváltozás,
   PDF-jelentés); dok. 1.4 (5.8. alfejezet).
 - **2026-12-15 · dok. 1.3** – kampányok, levélméret, Excel-rész törölve; új képernyőképek (Adatok, Ellenőrzés,

@@ -104,6 +104,17 @@ func TestDiagnostics(t *testing.T) {
 	if d, _ := json.Marshal(byName["Partnertörzs/B2B HU"]["details"]); !strings.Contains(string(d), "Uj_mezo") || !strings.Contains(string(d), "formátumváltozás") {
 		t.Errorf("az új mező (formátumváltozás) nincs jelezve: %s", d)
 	}
+	// a használt címek: a cikktörzsé pontosan, a partnertörzsé rövidített tokennel
+	if u := byName["Partnertörzs/B2B HU"]["url"].(string); u != srv.URL+"/export?action=export&token=0123…cdef" {
+		t.Errorf("partnertörzs címe: %s", u)
+	}
+	if u := byName["Cikktörzs/Magyar (HU)"]["url"].(string); u != srv.URL+"/feed/termekadatok_hu.xml" {
+		t.Errorf("cikktörzs címe: %s", u)
+	}
+	if u := byName["Képtár/Webcím"]["url"].(string); u != srv.URL+"/kepek/" {
+		t.Errorf("képtár címe: %s", u)
+	}
+
 	// a gépen lévő partnertörzs nem változott (a letöltés ideiglenes mappába ment)
 	if m, _ := filepath.Glob(filepath.Join(dir, "partnertorzs-*")); len(m) != 0 {
 		t.Errorf("az ellenőrzés a valódi partnertörzshöz nyúlt: %v", m)
@@ -117,7 +128,7 @@ func TestDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"állapot-ellenőrzés", "Partnertörzs", "Cikktörzs", "Cseh (CZ)", "hiba", "rendben"} {
+	for _, s := range []string{"állapot-ellenőrzés", "Partnertörzs", "Cikktörzs", "Cseh (CZ)", "hiba", "rendben", "Használt címek", "/feed/termekadatok_cz.xml", "token=0123…cdef"} {
 		if !strings.Contains(string(html), s) {
 			t.Errorf("a jelentésből hiányzik: %s", s)
 		}

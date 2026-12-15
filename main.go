@@ -39,6 +39,7 @@ func main() {
 		feedURL  = flag.String("feed", "", "feedteszt: a cikktörzs címe (üresen az alapértelmezett)")
 		reset    = flag.Bool("alaphelyzet", false, "a program alapállapotban indul (a régi beállítások másolatként megmaradnak)")
 		ptest    = flag.String("partnerteszt", "", "a B2B partnertörzs élő exportjának ellenőrzése (pl. B2B_HU; a token a WEBGALAMB_TOKEN_B2B_HU változóból)")
+		pdftest  = flag.String("pdfteszt", "", "állapot-ellenőrzés futtatása és mentése PDF-be a megadott fájlba (önteszt)")
 	)
 	flag.Parse()
 
@@ -48,7 +49,16 @@ func main() {
 			configDir = filepath.Join(d, "EnergofishHirlevel")
 		}
 	}
-	setupLog(configDir, *selftest || *noOpen || *feedtest || *ptest != "")
+	setupLog(configDir, *pdftest != "" || *selftest || *noOpen || *feedtest || *ptest != "")
+
+	if *pdftest != "" {
+		if err := runPDFTest(configDir, *pdftest); err != nil {
+			log.Printf("PDF-TESZT HIBA: %v", err)
+			os.Exit(1)
+		}
+		log.Printf("pdf-teszt rendben: %s", *pdftest)
+		return
+	}
 
 	if *ptest != "" {
 		if err := runPartnerTest(*ptest); err != nil {

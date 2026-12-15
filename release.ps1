@@ -163,6 +163,12 @@ try {
     $rc = Invoke-App 'önteszt' @('-onteszt') (Join-Path $work 'cfg-onteszt')
     if ($rc -ne 0) { throw "önteszt hiba: $rc" }
 
+    Show-Step 'Állapot-ellenőrzés PDF-be (a beépített Edge-dzsel, ablakos programként)'
+    $pdf = Join-Path $work 'allapot-proba.pdf'
+    $rc = Invoke-App 'pdf-teszt' @('-pdfteszt', $pdf) (Join-Path $work 'cfg-pdf') 300 -logLines 2
+    if ($rc -ne 0 -or -not (Test-Path $pdf)) { throw "pdf-teszt hiba: $rc" }
+    Write-Host "   PDF: $([math]::Round((Get-Item $pdf).Length / 1KB)) KB"
+
     if (-not $SkipLiveFeed) {
         Show-Step 'Élő cikktörzsek (energofish.hu) – hiba esetén csak figyelmeztet'
         foreach ($c in 'hu', 'at', 'cz', 'sk', 'en', 'ro', 'es') {

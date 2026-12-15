@@ -439,6 +439,7 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
 .diag-g{margin:14px 0 4px}
 .diag-row{display:grid;grid-template-columns:150px 96px 1fr;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
 .diag-n{font-weight:700}
+.diag-u{font-family:Consolas,Menlo,monospace;font-size:11.5px;color:var(--muted);word-break:break-all;margin-top:2px;user-select:text}
 .diag-row .pill{justify-self:start}
 .diag-t ul{margin:4px 0 0 16px;padding:0;color:var(--muted);font-size:12px}
 .imp-list{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto}
