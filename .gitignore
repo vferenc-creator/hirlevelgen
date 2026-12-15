@@ -2,3 +2,6 @@
 /kimenet/
 *.log
 /tmp/
+
+# a helyi kiadás kimenete (release.ps1, build.sh) – a GitHubra csak a Release-be kerül
+/dist/

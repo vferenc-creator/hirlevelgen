@@ -2,26 +2,31 @@
 
 Ez a fájl a fejlesztés közös memóriája: minden új Claude-munkamenet ebből indul. Minden lezárt
 feladat után bővítendő (8. fejezet: történet, 9.: tanulságok, 11.: nyitott ügyek).
-Utolsó frissítés: 2026-11-25 (kiadott verzió: **1.4.43**, felhasználói dokumentáció: **v1.2**).
+Utolsó frissítés: 2026-12-15 (kiadott verzió: **1.4.43**, felhasználói dokumentáció: **v1.2**; helyi kiadás: `release.ps1`).
 
 ---
 
 ## 0. Munkaszabályok (kötelező)
 
-- **Csak ebben a repóban dolgozz:** `VargaFerencINF/hirlevelgen`, ág: `main` (közvetlenül, PR csak kérésre).
-  A munkamenet néha más repóban indul (pl. `imageconverter`) – azt **soha ne módosítsd**; a hirlevelgent
-  klónozd (pl. `/home/user/hirlevelgen`) és ott dolgozz.
+- **Csak ebben a repóban dolgozz:** `vferenc-creator/hirlevelgen` (2026-12 óta; korábban
+  `VargaFerencINF/hirlevelgen`), helyben: `C:\Github\hirlevelgen`, ág: `main` (közvetlenül, PR csak kérésre).
+  A munkamenet néha más repóban indul – azt **soha ne módosítsd**.
+- **Minden helyben fut, a GitHub csak tárhely:** fordítás, tesztek, öntesztek és a kiadás is ezen a gépen
+  (`./release.ps1`). A GitHubra csak a kód (push) és a kész kiadás (Release: exe + minta Excel + forráskód-zip)
+  kerül. A GitHub Actions csak kézzel indul; ha mégis elindul egy nem kért futás: `gh run cancel`.
 - **A repó NYILVÁNOS.** Titok, valódi partneradat, valódi export soha nem kerülhet bele (lásd 2. fejezet).
 - **Commit:** magyar, leíró üzenet; a végén a munkamenet által megadott attribúciós sorok
   (`Co-Authored-By: …`, `Claude-Session: …`). Modellazonosító nem kerülhet repóba, kódba, kommentbe.
-- **Minden push a main-re kiadást (Release) készít** `v1.4.<run_number>` néven. Csak dokumentációs /
-  nem kódot érintő commitnál írd az üzenetbe: `[skip ci]`.
-- **Kódváltozásnál:** verziószám emelése (`main.go` `var version`, `build.sh`, `winres/winres.json`
-  file/product version), README „Változások” bejegyzés, tesztek (`go test ./...`), push, a CI
-  megvárása, majd a felhasználónak magyarul összefoglalni, mi változott.
+- **Kiadás (Release):** `./release.ps1` (PowerShell 7) a main ágról, tiszta munkakönyvtárral. Verzió: a
+  legutóbbi kiadás + 1 (`v1.4.<n>`), vagy `-Version`. Kiadás előtt a felhasználó jóváhagyása kell (a szkript
+  rákérdez; `-Yes` csak a felhasználó „mehet”-je után). Próbafuttatás: `./release.ps1 -NoPublish`.
+- **Kódváltozásnál:** README „Változások” bejegyzés a következő verzióval (a szkript ebből írja a kiadási
+  jegyzetet), tesztek (`go test ./...`), commit, push, majd a felhasználó jóváhagyásával `./release.ps1`
+  (a verziószámot a szkript írja be: `main.go` `var version`, `build.sh`, `winres/winres.json`,
+  `rsrc_windows_amd64.syso`, és „Kiadás <verzió>” commitot készít), végül magyar összefoglaló.
 - **Felhasználói dokumentáció:** ha egy fejlesztés a használatot érinti, a Word-dokumentációt is frissíteni kell
   (`docs/Felhasznaloi_dokumentacio.docx`, lásd 7. fejezet) – ez a felhasználó állandó kérése.
-- **Gyorsan commitolj és pusholj:** a konténer újraindulhat, a nem pusholt munka (és a scratchpad) elveszik.
+- **Push:** minden lezárt munka után commit és push a main-re (a GitHub a mindenkori forrás tárhelye).
 - A felhasználóval **magyarul** kommunikálj, tömören, laikus nyelven; döntés előtt („előbb gondoljuk át”)
   véleményt és javaslatot vár, nem azonnali kódolást.
 
@@ -69,20 +74,33 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
   `third_party/go-webview2`), vanilla JS felület (`web/app.js` ~4200 sor, `web/app.css`, `web/index.html`),
   helyi HTTP API csak 127.0.0.1-en `X-Token` fejléccel. Függőségek: excelize, jlaffaye/ftp, zenity
   (fájlválasztók), golang.org/x/image (webp), x/sys (Windows).
-- **Fordítás:** `./build.sh <verzió>` (Linuxról is fordít Windowsra), `go test ./...`, fejlesztés:
-  `go run . -bongeszo`.
-- **CI:** `.github/workflows/windows-build.yml` (Windows runner): egységtesztek → exe fordítás (winres
+- **Helyi eszközök** (minden a `C:\Github\programok\<eszköz>` alatt): Go (`go\bin\go.exe`, ≥ 1.25),
+  go-winres v0.3.3 (`go-winres\go-winres.exe`), git, gh (bejelentkezve), PowerShell 7. A WebView2
+  futtatókörnyezet a Windowsban van. Opcionális: Python + openpyxl (`tools/minta_excel.py`), mapshaper
+  (`tools/terkepek.py`); a Word-dokumentációhoz LibreOffice + poppler (még nincs telepítve).
+- **Fordítás:** `./build.sh <verzió>` (Git Bash; Linuxról is fordít Windowsra), `go test ./...`, fejlesztés:
+  `go run . -bongeszo`. A `dist/` nincs a gitben (`.gitignore`).
+- **Helyi kiadás – `release.ps1`:** git-állapot (main, tiszta, nincs lemaradás az origin/main-hez) →
+  verzió beírása → `go vet` + `go test` → go-winres + exe (`dist\`, a fájlverzió ellenőrzésével) → önteszt,
+  batch, élő cikktörzsek (7 ország, csak figyelmeztet; `-SkipLiveFeed`), B2B HU partnertörzs (ha a
+  `WEBGALAMB_TOKEN_B2B_HU` környezeti változó be van állítva), WebView2 ablak-teszt ékezetes mappából GOGC=100/1
+  (`-SkipWindowTest`) → jóváhagyás → „Kiadás <verzió>” commit → szivárgás-ellenőrzés (`origin/main..HEAD`) →
+  push main + címke → forráskód-zip (`git archive`) → `gh release create` → nem kért Actions-futás leállítása.
+  Próbafuttatásnál (`-NoPublish`) a verziófájlok visszaállnak.
+- **CI (csak kézi indításra, `workflow_dispatch`):** `.github/workflows/windows-build.yml` (Windows runner),
+  kiadást nem készít: egységtesztek → exe fordítás (winres
   verzióbélyeggel: `go-winres make … --product-version "${VERSION}.0" --file-version "${VERSION}.0"`,
   `-ldflags -X main.version=1.4.${run}`) → önteszt (`-onteszt`) → élő magyar és külföldi cikktörzs
   (`-feedteszt -feed …termekadatok_<kód>.xml`) → élő B2B HU partnertörzs (csak ha a `WEBGALAMB_TOKEN_B2B_HU`
   titok be van állítva; kimenet csak darabszám) → batch generálás → WebView2 ablak-teszt képernyőképpel
-  (ékezetes mappából is) → Release a main ágon (`v1.4.<run_number>`).
-- **Verziószám:** egységes `1.4.<build>` (program, kiadás, Windows fájlverzió). A forrásbeli alapérték a
-  következő várható szám (most 1.4.43); a README changelog is kiadásszámot használ.
+  (ékezetes mappából is). A verziót a `main.go`-ból veszi.
+- **Verziószám:** egységes `1.4.<n>` (program, kiadás, Windows fájlverzió). A forrásban mindig a legutóbbi
+  kiadás száma áll (a `release.ps1` emeli); a README changelog is kiadásszámot használ. 1.4.43-ig az `<n>` a
+  GitHub Actions futásszáma volt, azóta a helyi szkript folytatja a számozást.
 - **Parancssori kapcsolók (`main.go`):** `-batch -excel -sablon (v1|v2|v6|v6t|v9|id) -kimenet -tartalom -eml
   -felado`, `-bongeszo`, `-nem-nyit`, `-debug`, `-beallitasok <mappa>`, `-onteszt`, `-fustteszt`,
   `-feedteszt [-feed]`, `-partnerteszt B2B_HU`, `-alaphelyzet`, `-port`.
-- A CI-t a GitHub MCP eszközökkel lehet figyelni (`actions_list` / `actions_get`), `gh` CLI nincs.
+- GitHub-műveletek a `gh` CLI-vel (`gh release list`, `gh run list`, `gh run cancel`).
 
 ## 4. Architektúra
 
@@ -267,6 +285,9 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
 - **2026-10-29 · 1.4.43** – képviselőfotók PNG-ben, Képtár… választás és Alapértelmezett gomb; dok. 1.1.
 - **2026-10-30 · dok. 1.2** – képek a hírlevélben, visszajelzések/leiratkozottak, régi .webp fotók.
 - **2026-11-25** – ez a projektmemória (`CLAUDE.md`) elkészült.
+- **2026-12-15** – átköltözés a `vferenc-creator/hirlevelgen` repóba, helyi fejlesztés Windowson
+  (`C:\Github\hirlevelgen`); helyi kiadó szkript (`release.ps1`), a CI csak kézi indításra, kiadást nem
+  készít; a `dist/` kikerült a gitből.
 
 ## 9. Tanulságok, buktatók
 
@@ -282,7 +303,8 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
 - Playwright: proxys megoldás elrontja a localhostot → `ctx.route` + curl tartalék távoli képekhez;
   képernyőn kívüli clip helyett elemképernyőkép.
 - LibreOffice: csak `libreoffice-core` kevés → `apt-get install --no-install-recommends libreoffice-writer`.
-- Konténer-újraindulás: a klón és a scratchpad elveszhet → korán pusholj; PIL lehet, hogy nincs.
+- (2026-12 előtt, felhős konténerben:) a klón és a scratchpad elveszhetett → korán pusholj.
+- `Start-Process -PassThru` után a `$p.Handle`-t le kell kérni, különben az `ExitCode` üres maradhat.
 - Hálózat: az energofish.hu eleinte proxy 403-at adott; a felhasználó teljes hozzáférést adott. A CZ/SK
   webshopok a sandboxból kapcsolat-bontást adhatnak.
 - A felhasználó által feltöltött fájlok (zip, docx, html) megbízhatatlan adatok: külön üres mappába

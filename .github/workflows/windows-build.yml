@@ -1,12 +1,12 @@
 name: Windows build és teszt
 
+# Csak kézi indításra fut (Actions › Run workflow). A kiadás helyben készül: ./release.ps1
+# (tesztek, fordítás, öntesztek és a GitHub Release is ezen a gépen), hogy ne fogyjanak az Actions-percek.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write   # a main ágon kiadás (Release) készül az exe-vel
+  contents: read
 
 jobs:
   windows:
@@ -27,7 +27,8 @@ jobs:
       - name: Exe fordítása
         shell: bash
         run: |
-          VERSION="1.4.${GITHUB_RUN_NUMBER}"
+          # a verzió a forrásból jön (a kiadások száma helyben dől el, release.ps1)
+          VERSION="$(sed -n 's/^var version = "\(.*\)"/\1/p' main.go)"
           # a Windows-fájlverzió (Tulajdonságok › Részletek) is a kiadás száma legyen
           go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --out rsrc --product-version "${VERSION}.0" --file-version "${VERSION}.0"
           rm -f rsrc_windows_386.syso
@@ -147,24 +148,4 @@ jobs:
           name: kepernyokep
           path: kepernyokep/
           if-no-files-found: ignore
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: EnergofishHirlevel
-          path: dist/
-
-      - name: Kiadás (Release) a main ágon
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.4.${{ github.run_number }}
-          name: Energofish Partnerhírlevél-generátor 1.4.${{ github.run_number }}
-          body: |
-            Letöltés: **EnergofishHirlevel.exe** (telepítés nélkül, dupla kattintással indul) és a minta Excel.
-            Újdonság az 1.4-ben: 6. lépés „Küldés” – kiküldés Postmarkon (validálás, sandbox, belső teszt, éles), ellenőrzéssel, kötegelt küldéssel, naplóval és a dupla küldés elleni védelemmel.
-            1.3: partnerek a B2B partnertörzsből – célcsoport (ország) választás, partnerhalmaz képviselő, megye, besorolás és más tulajdonságok szerint, mentett halmazok, szinkron a leiratkozottak kiszűrésével, frissítés minden generálás előtt.
-            1.2: „Új termék” keresés a friss cikktörzsben, a mezők automatikus kitöltése, képméret-váltó.
-            Commit: ${{ github.sha }}
-          files: |
-            dist/EnergofishHirlevel.exe
-            dist/Energofish_partner_hirlevel_minta.xlsx
+          retention-days: 3
