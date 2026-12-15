@@ -2,7 +2,7 @@
 
 Ez a fájl a fejlesztés közös memóriája: minden új Claude-munkamenet ebből indul. Minden lezárt
 feladat után bővítendő (8. fejezet: történet, 9.: tanulságok, 11.: nyitott ügyek).
-Utolsó frissítés: 2026-12-15 (kiadott verzió: **1.4.43**, felhasználói dokumentáció: **v1.2**; helyi kiadás: `release.ps1`).
+Utolsó frissítés: 2026-12-15 (kiadott verzió: **1.4.44**, felhasználói dokumentáció: **v1.3**; helyi kiadás: `release.ps1`).
 
 ---
 
@@ -229,13 +229,22 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   `EF-HIRLEVEL-FD-001`, Készítette: Varga Ferenc, Minősítés: Belső.
 - **Verziók:** 1.0 (2026-10-28, program 1.4.42), 1.1 (2026-10-29, képviselőfotók PNG + Képtár…), 1.2
   (2026-10-30: 4.2.1. Képek a hírlevélben, 4.6.1. Visszajelzések és leiratkozottak, 5.4. megjegyzés a régi
-  .webp fotókról). 32 oldal, 20 ábra.
+  .webp fotókról), 1.3 (2026-12-15, program 1.4.44: 4.7. Kampányok, levélméret a 4.4.-ben, az Excel-rész
+  törölve). 33 oldal (Wordben), 22 ábra.
 - **Szerkezet:** 1. Bevezetés · 2. Telepítés (2.4. átvétel) · 3. Felület · 4. Lépések (4.1–4.6, alfejezetek
   4.2.1., 4.3.1., 4.6.1.) · 5. Beállítások (5.1 ablak, 5.2 források, 5.3 Képtár FTP, 5.4 Képviselőfotók,
   5.5 Postmark, 5.6 Átvitel, 5.7 Alaphelyzet) · 6. Hibaelhárítás · 7. Szójegyzék · 8. Verziótörténet ·
   9. Mellékletek (ábrajegyzék, kapcsolódó dok.).
 - **Frissítéskor:** borító „Utolsó módosítás”, „Verzió” (programverzió) és új sor a Verziótörténetben.
-- **Szerkesztés módja:** kicsomagolás → `word/document.xml` szerkesztése Python-szkripttel (a horgony-szöveg
+- **Helyi eszközök (Windows, 2026-12):** a gépen van Word (COM-automatizálás) és LibreOffice
+  (`C:\Program Files\LibreOffice`); a képernyőképekhez `playwright-core` a `C:\Github\programok\playwright`
+  mappában, a Chromium a `C:\Github\programok\ms-playwright\chromium-1194` alatt (`executablePath`). Poppler nincs:
+  oldalképekhez a Word oldalanként exportál PDF-et (`ExportAsFixedFormat`, From/To), a LibreOffice ebből PNG-t.
+  **Oldalszámok:** a Word lapozása a mérvadó (a felhasználók Wordben nyitják): Word COM `Fields.Update()` után a
+  PAGEREF mezők eredményét kiolvassuk, és az XML-be írjuk (a Word nem menti a fájlt). Képernyőképek: 1700×1062
+  ablak, `deviceScaleFactor: 2`, teljes ablak `scale: 'css'`, modálok elemképként 2×; demóadat: az
+  `internal/hirlevel/testdata/webgalamb-lista-anon.json` B2B HU-ként importálva, DEMO forráslink.
+- **Szerkesztés módja (Linuxos konténerben így ment):** kicsomagolás → `word/document.xml` szerkesztése Python-szkripttel (a horgony-szöveg
   egyszeri előfordulását assert-tel ellenőrizni) → újracsomagolás (`[Content_Types].xml` elsőként) →
   `soffice --headless --convert-to pdf --outdir <abs> <abs.docx>` (kell: `libreoffice-writer`,
   `poppler-utils`; Carlito betű ≈ Calibri) → `pdftoppm` képek, vizuális ellenőrzés → TOC oldalszámok
@@ -291,6 +300,8 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
+- **2026-12-15 · dok. 1.3** – kampányok, levélméret, Excel-rész törölve; új képernyőképek (Adatok, Ellenőrzés,
+  Beállítások, Kampányok, Levélméret); a tartalomjegyzék Word szerinti oldalszámokkal.
 - **2026-12-15** – átköltözés a `vferenc-creator/hirlevelgen` repóba, helyi fejlesztés Windowson
   (`C:\Github\hirlevelgen`); helyi kiadó szkript (`release.ps1`), a CI csak kézi indításra, kiadást nem
   készít; a `dist/` kikerült a gitből.

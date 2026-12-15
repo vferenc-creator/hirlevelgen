@@ -431,6 +431,9 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
 .seg button .dot{width:7px;height:7px;border-radius:50%;background:var(--orange);display:inline-block}
 .modal.wide{max-width:620px}
 .modal.wide.camp{max-width:880px}
+.modal.camp .mh{display:flex;align-items:center;gap:10px}
+.modal.camp .mh > span{display:flex;align-items:center;gap:8px}
+.modal.camp .p-sub{word-break:normal;overflow-wrap:break-word}
 .imp-list{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto}
 .imp{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .warn-t{color:var(--warn) !important;margin-top:3px}

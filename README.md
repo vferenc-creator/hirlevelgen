@@ -168,7 +168,7 @@ A kampányok a `%APPDATA%\EnergofishHirlevel\kampanyok\` mappában vannak, kamp�
 
 ## Levélméret és Gmail-levágás (1.4.44)
 
-A Gmail a kb. 100 KB-nál nagyobb levelet levágja („Az üzenet le van vágva”): a levél alja, a lábléc és a leiratkozó link sem látszik. Az *Ellenőrzés* lépés **Levélméret ellenőrzése** gombja a kijelölt partnerek kész levelét (a kampány UTM-paramétereivel együtt) lemérni, és listázza a határ fölötti és a határhoz közeli (90–100 KB) leveleket, előnézet-ugrással. A generálás és a küldés előtti ellenőrzés is figyelmeztet, a partnerek nevével. A képek nem számítanak bele, csak a levél szövege és felépítése: a méret a sok szövegtől és terméktől nő.
+A Gmail a kb. 100 KB-nál nagyobb levelet levágja („Az üzenet le van vágva”): a levél alja, a lábléc és a leiratkozó link sem látszik. Az *Ellenőrzés* lépés **Levélméret ellenőrzése** gombja a kijelölt partnerek kész levelét (a kampány UTM-paramétereivel együtt) leméri, és listázza a határ fölötti és a határhoz közeli (90–100 KB) leveleket, előnézet-ugrással. A generálás és a küldés előtti ellenőrzés is figyelmeztet, a partnerek nevével. A képek nem számítanak bele, csak a levél szövege és felépítése: a méret a sok szövegtől és terméktől nő.
 
 ## Termékek
 
@@ -266,6 +266,8 @@ A program ellenőrzi a sablont: ismeretlen `{{mezőt}}` használó fájlt nem ve
 ## Változások
 
 A verziószám a kiadás száma (`v1.4.<build>`): ugyanez látszik a programban, a kiadás címében és a Windows-fájltulajdonságokban. (A régebbi, 1.4.1–1.4.15 belső számokat ez a lista már a kiadás számával mutatja.)
+
+**1.4.45** – A Kampányok ablakban a leírások nem törnek szó közepén. Felhasználói dokumentáció 1.3 (kampányok, levélméret, Excel-rész nélkül).
 
 **1.4.44** – **Kampányok:** a fejléc Kampány gombjával a mostani munka (közös tartalom, termékek, sablon, partnerhalmaz a feltételeivel, a küldés kampányneve) néven menthető, később újranyitható, duplikálható, átnevezhető és törölhető. **Levélméret (Gmail-levágás):** az Ellenőrzés lépésben partnerenként lemérhető a kész levél mérete; a 100 KB fölötti (a Gmail által levágott) és a határhoz közeli levelek listája előnézet-ugrással; a generálás és a küldés előtti ellenőrzés is figyelmeztet, a partnerek nevével. **Az Excel-bemenet kikerült:** a partnerek csak a B2B partnertörzsből, a termékek a cikktörzsből („Új termék”) jönnek; megszűnt az Excel betöltése, a minta Excel, az Import Excel beállítás és a parancssori `-batch -excel` mód. A kiadás mostantól helyben készül (`release.ps1`), és a forráskód zip-ben is mellékelve van.
 
