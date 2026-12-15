@@ -63,6 +63,19 @@ func call(t *testing.T, srv *httptest.Server, token, path string, body any) (int
 	return res.StatusCode, out
 }
 
+// loadDemoPartners a beépített demó-partnerlista (21 partner) a tesztekhez. A felhasználó Excelt már
+// nem tölthet be (a partnerek a B2B partnertörzsből jönnek); a demó csak a tesztek és az önteszt forrása.
+func loadDemoPartners(t *testing.T, app *App) {
+	t.Helper()
+	data, err := os.ReadFile("demo/Energofish_partner_hirlevel_minta.xlsx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.loadExcelData(data, "minta.xlsx", time.Now(), true); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestAPIFlow(t *testing.T) {
 	app, srv := newTestServer(t)
 
@@ -86,14 +99,15 @@ func TestAPIFlow(t *testing.T) {
 		t.Error("az index nem tartalmazza a tokent")
 	}
 
-	// Excel betöltése
-	xlsx, _ := filepath.Abs("demo/Energofish_partner_hirlevel_minta.xlsx")
-	code, ex := call(t, srv, app.token, "/api/excel/load", map[string]string{"path": xlsx})
-	if code != 200 {
-		t.Fatalf("excel: %d %v", code, ex)
+	// az Excel-betöltés útjai megszűntek (csak a partnertörzsből jöhetnek partnerek)
+	for _, path := range []string{"/api/excel/load", "/api/excel/upload", "/api/excel/browse", "/api/excel/import", "/api/excel/products", "/api/demo/save", "/api/settings/save"} {
+		if code, _ := call(t, srv, app.token, path, map[string]string{"path": "x.xlsx"}); code != http.StatusNotFound {
+			t.Errorf("%s: %d (404 várt)", path, code)
+		}
 	}
-	partners := ex["excel"].(map[string]any)["partners"].([]any)
-	if len(partners) != 21 {
+	loadDemoPartners(t, app)
+	_, init = call(t, srv, app.token, "/api/init", nil)
+	if partners := init["excel"].(map[string]any)["partners"].([]any); len(partners) != 21 {
 		t.Fatalf("%d partner", len(partners))
 	}
 
@@ -130,36 +144,6 @@ func TestAPIFlow(t *testing.T) {
 		t.Errorf("áttekintő: %v", err)
 	}
 
-	// feltöltés (drag & drop útvonal) ékezetes névvel: csak a beállított nevű Excel olvasható be
-	data, _ := os.ReadFile(xlsx)
-	upload := func() int {
-		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/excel/upload", bytes.NewReader(data))
-		req.Header.Set("X-Token", app.token)
-		req.Header.Set("X-Filename", "Partnerlista%20okt%C3%B3ber.xlsx")
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		res.Body.Close()
-		return res.StatusCode
-	}
-	if code := upload(); code != 400 {
-		t.Fatalf("más nevű Excel: %d", code)
-	}
-	if code, st := call(t, srv, app.token, "/api/settings/save", map[string]any{"excelName": "Partnerlista október"}); code != 200 ||
-		st["import"].(map[string]any)["excelName"] != "Partnerlista október.xlsx" {
-		t.Fatalf("név beállítása: %d %v", code, st)
-	}
-	if code := upload(); code != 200 {
-		t.Fatalf("feltöltés: %d", code)
-	}
-	app.mu.Lock()
-	name := app.excel.FileName
-	app.mu.Unlock()
-	if name != "Partnerlista október.xlsx" {
-		t.Errorf("fájlnév: %q", name)
-	}
-
 	// openurl csak biztonságos sémákkal
 	if code, _ := call(t, srv, app.token, "/api/openurl", map[string]string{"url": "file:///c:/windows"}); code != 400 {
 		t.Errorf("file: séma: %d", code)
@@ -172,10 +156,7 @@ func TestSettingsPersist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	xlsx, _ := filepath.Abs("demo/Energofish_partner_hirlevel_minta.xlsx")
-	if err := app.loadExcelPath(xlsx, true); err != nil {
-		t.Fatal(err)
-	}
+	loadDemoPartners(t, app)
 	app.mu.Lock()
 	app.state.Content["meta.subject"] = "Mentett tárgy"
 	app.state.Products[0].Name = "Módosított név"
@@ -192,29 +173,14 @@ func TestSettingsPersist(t *testing.T) {
 	if app2.state.Content["meta.subject"] != "Mentett tárgy" || app2.state.Template != "v2-waterside" {
 		t.Errorf("nem töltődött vissza: %q %q", app2.state.Content["meta.subject"], app2.state.Template)
 	}
-	if app2.excel == nil || len(app2.excel.Partners) != 21 {
-		t.Fatal("az Excel nem töltődött újra")
+	if app2.excel != nil {
+		t.Fatal("Excel-partnerlista nem töltődhet újra (csak a partnertörzsből betöltött halmaz)")
 	}
 	if app2.state.Feed.URL != "https://példa.hu/feed.xml" || app2.state.Feed.Image != "large" || len(app2.state.Products[0].Images) != 1 {
 		t.Errorf("a cikktörzs-beállítás nem töltődött vissza: %+v %+v", app2.state.Feed, app2.state.Products[0].Images)
 	}
 	if app2.state.Products[0].Name != "Módosított név" {
-		t.Errorf("a változatlan Excel felülírta a termék-módosítást: %q", app2.state.Products[0].Name)
-	}
-
-	// ha az Excel módosult, a termékek onnan jönnek
-	tmp := filepath.Join(dir, "lista.xlsx")
-	data, _ := os.ReadFile(xlsx)
-	_ = os.WriteFile(tmp, data, 0o644)
-	if err := app2.loadExcelPath(tmp, false); err != nil {
-		t.Fatal(err)
-	}
-	app2.saveNow()
-	future := time.Now().Add(time.Hour)
-	_ = os.Chtimes(tmp, future, future)
-	app3, _ := NewApp(dir)
-	if app3.state.Products[0].Name != "Wizard Vertix Vibrato" {
-		t.Errorf("módosult Excel után: %q", app3.state.Products[0].Name)
+		t.Errorf("a termék-módosítás nem töltődött vissza: %q", app2.state.Products[0].Name)
 	}
 }
 
@@ -524,11 +490,6 @@ func TestAPIB2B(t *testing.T) {
 	if app2.excel == nil || app2.excel.Source != "b2b" || len(app2.excel.Partners) != 7 || len(app2.b2bSet.Presets) != 1 || app2.excel.Partners[0].Unsubscribe == "" {
 		t.Fatalf("visszaállítás: %+v", app2.excel)
 	}
-	// Excel betöltése után a partnerek onnan jönnek
-	xlsx, _ := filepath.Abs("demo/Energofish_partner_hirlevel_minta.xlsx")
-	if err := app2.loadExcelPath(xlsx, false); err != nil || app2.b2bSet.Loaded != nil {
-		t.Errorf("Excel: %v", err)
-	}
 }
 
 func TestB2BImportFileAndSourcesFile(t *testing.T) {
@@ -597,68 +558,13 @@ func TestB2BImportFileAndSourcesFile(t *testing.T) {
 	}
 }
 
-func TestImportExcelSettings(t *testing.T) {
-	dir := t.TempDir()
-	xdir := filepath.Join(dir, "hírlevél import")
-	_ = os.MkdirAll(xdir, 0o755)
-	demo, _ := os.ReadFile("demo/Energofish_partner_hirlevel_minta.xlsx")
-	app, err := NewApp(filepath.Join(dir, "cfg"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-	// hibás beállítások
-	for _, bad := range []map[string]any{{"excelName": "a/b.xlsx"}, {"excelName": "lista.csv"}, {"excelDir": "relativ"}, {"excelDir": filepath.Join(dir, "nincs")}} {
-		if code, _ := call(t, srv, app.token, "/api/settings/save", bad); code != 400 {
-			t.Errorf("%v: %d", bad, code)
-		}
-	}
-	_, st := call(t, srv, app.token, "/api/settings/save", map[string]any{"excelDir": xdir})
-	in := st["import"].(map[string]any)
-	if in["excelName"] != DefaultImportExcel || in["exists"] != false || in["path"] != filepath.Join(xdir, DefaultImportExcel) {
-		t.Fatalf("beállítás: %v", in)
-	}
-	// nincs még fájl → érthető hiba
-	if code, r := call(t, srv, app.token, "/api/excel/import", nil); code != 400 || !strings.Contains(r["error"].(string), "nem található") {
-		t.Errorf("hiányzó fájl: %d %v", code, r)
-	}
-	_ = os.WriteFile(filepath.Join(xdir, DefaultImportExcel), demo, 0o644)
-	_ = os.WriteFile(filepath.Join(xdir, "masik.xlsx"), demo, 0o644)
-	if code, r := call(t, srv, app.token, "/api/excel/import", nil); code != 200 || len(r["excel"].(map[string]any)["partners"].([]any)) != 21 || r["import"].(map[string]any)["exists"] != true {
-		t.Fatalf("betöltés: %d", code)
-	}
-	if code, _ := call(t, srv, app.token, "/api/excel/load", map[string]any{"path": filepath.Join(xdir, "masik.xlsx")}); code != 400 {
-		t.Error("más nevű Excel betöltése")
-	}
-	app.saveNow()
-	// újraindításkor a beállított helyről töltődik
-	app2, _ := NewApp(filepath.Join(dir, "cfg"))
-	if app2.excel == nil || app2.excel.Path != filepath.Join(xdir, DefaultImportExcel) {
-		t.Fatalf("újraindítás: %+v", app2.excel)
-	}
-	// a név változik → a régi fájl nem töltődik be
-	app2.imp.ExcelName = "Uj_lista.xlsx"
-	app2.saveNow()
-	app3, _ := NewApp(filepath.Join(dir, "cfg"))
-	if app3.excel != nil {
-		t.Error("más nevű Excel töltődött be")
-	}
-	if n, err := normalizeExcelName("Partnerek"); err != nil || n != "Partnerek.xlsx" {
-		t.Error(n, err)
-	}
-}
-
 func TestBadExcelAndFactoryReset(t *testing.T) {
 	dir := t.TempDir()
 	app, err := NewApp(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	xlsx, _ := filepath.Abs("demo/Energofish_partner_hirlevel_minta.xlsx")
-	if err := app.loadExcelPath(xlsx, true); err != nil {
-		t.Fatal(err)
-	}
+	loadDemoPartners(t, app)
 	// partner nélküli Excel: elutasítva, a korábbi lista marad
 	f := excelize.NewFile()
 	_ = f.SetCellValue("Sheet1", "A1", "Cikkszám")
@@ -684,7 +590,6 @@ func TestBadExcelAndFactoryReset(t *testing.T) {
 	app.mu.Lock()
 	app.state.Content["meta.subject"] = "Átírt tárgy"
 	app.state.Products = nil
-	app.imp.ExcelName = "Mas.xlsx"
 	app.b2bSet.Presets = []B2BPreset{{Name: "x", Group: "B2B_HU"}}
 	app.mu.Unlock()
 	app.saveNow()
@@ -700,8 +605,8 @@ func TestBadExcelAndFactoryReset(t *testing.T) {
 		t.Error("a mentés nem a régi beállításokat tartalmazza")
 	}
 	app2, _ := NewApp(dir)
-	if app2.state.Content["meta.subject"] == "Átírt tárgy" || len(app2.state.Products) != 6 || app2.excel != nil || app2.imp.ExcelName != "" || len(app2.b2bSet.Presets) != 1 {
-		t.Errorf("alapállapot: %q %d %v %q %d", app2.state.Content["meta.subject"], len(app2.state.Products), app2.excel != nil, app2.imp.ExcelName, len(app2.b2bSet.Presets))
+	if app2.state.Content["meta.subject"] == "Átírt tárgy" || len(app2.state.Products) != 6 || app2.excel != nil || len(app2.b2bSet.Presets) != 1 {
+		t.Errorf("alapállapot: %q %d %v %d", app2.state.Content["meta.subject"], len(app2.state.Products), app2.excel != nil, len(app2.b2bSet.Presets))
 	}
 	if src, _ := app2.sourceFor("B2B_HU"); src == "" {
 		t.Error("a forrásoknak meg kellett maradniuk")

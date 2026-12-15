@@ -237,6 +237,25 @@ function confirmBox(title, text, okLabel = 'Rendben', danger = false) {
   });
 }
 
+// promptBox egysoros szövegbekérő ablak; null, ha a felhasználó mégsem.
+function promptBox(title, label, value = '', okLabel = 'Rendben') {
+  return new Promise(resolve => {
+    const inp = h('input', { class: 'inp', type: 'text', value, maxlength: 120, style: { width: '100%' } });
+    const done = v => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
+    const key = e => { if (e.key === 'Escape') done(null); if (e.key === 'Enter' && document.activeElement === inp) done(inp.value.trim() || null); };
+    const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) done(null); } },
+      h('div', { class: 'modal', role: 'dialog' },
+        h('div', { class: 'mh', text: title }),
+        h('div', { class: 'mb' }, h('label', { class: 'label-caps', text: label, style: { display: 'block', marginBottom: '6px' } }), inp),
+        h('div', { class: 'mf' },
+          h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(null) }),
+          h('button', { class: 'btn btn-primary', text: okLabel, onclick: () => done(inp.value.trim() || null) }))));
+    document.addEventListener('keydown', key);
+    document.body.append(bg);
+    inp.focus(); inp.select();
+  });
+}
+
 async function busy(btn, fn) {
   if (btn.disabled) return;
   const old = Array.from(btn.childNodes);
@@ -313,6 +332,7 @@ function buildShell() {
   });
   $('#menuBtn').append(icon('dots', 20));
   $('#settingsBtn').append(icon('gear', 19));
+  $('#campaignBtn').addEventListener('click', () => openCampaigns());
   $('#settingsBtn').addEventListener('click', () => openSettings());
   $('#menuBtn').addEventListener('click', e => { e.stopPropagation(); toggleMenu(); });
   document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').classList.add('hidden'); });
@@ -375,7 +395,6 @@ function toggleMenu() {
     item('link', 'Partnertörzs-források (linkek)…', () => openSources()),
     item('upload', 'Képtár feltöltése (FTP)…', () => openFtp()),
     h('hr'),
-    item('download', 'Minta Excel mentése…', saveDemo),
     item('plus', 'Sablon hozzáadása…', importTemplates),
     item('folder', 'Hozzáadott sablonok mappája', () => api('/api/templates/folder').catch(e => toast(e.message, 'err'))),
     item('folder', 'Beállítások és napló mappája', () => openPath(S.config ? S.config.replace(/[\\/][^\\/]*$/, '') : '')),
@@ -395,74 +414,120 @@ async function openPath(path, reveal) {
   try { await api('/api/open', { path, reveal: !!reveal }); } catch (e) { toast(e.message, 'err'); }
 }
 
+/* ------------------------------------------------------------------ Kampányok */
+
+// A fejléc kampánygombja: az épp megnyitott kampány neve (vagy „nincs mentve”).
+function renderCampaignBtn() {
+  const b = $('#campaignBtn');
+  if (!b) return;
+  const c = S.campaign;
+  b.replaceChildren(icon('folder', 17), h('span', { class: 'camp-name' + (c ? '' : ' unsaved'), text: c ? c.name : 'Kampány (nincs mentve)' }));
+}
+
+// Kampányok: a mostani munka (tartalom, termékek, sablon, partnerhalmaz, Postmark-kampánynév) mentése
+// néven, korábbi kampány megnyitása, duplikálása, átnevezése és törlése.
+async function openCampaigns() {
+  let data;
+  try { data = await api('/api/campaigns'); } catch (e) { toast(e.message, 'err'); return; }
+  const body = h('div');
+  const done = () => { document.removeEventListener('keydown', key); bg.remove(); };
+  const key = e => { if (e.key === 'Escape' && !document.querySelector('.modal-bg + .modal-bg')) done(); };
+  const apply = r => { data = r; S.campaign = r.current || null; renderCampaignBtn(); draw(); };
+  const run = async (btn, fn) => busy(btn, async () => { try { await fn(); } catch (e) { toast(e.message, 'err', { timeout: 10000 }); } });
+
+  const saveAs = async btn => {
+    const name = await promptBox('Mentés új kampányként', 'A kampány neve', S.campaign ? S.campaign.name + ' (új)' : defaultCampaignName(), 'Mentés');
+    if (!name) return;
+    await run(btn, async () => { await syncNow(); apply(await api('/api/campaigns/save', { name })); toast(`A kampány elmentve: ${name}`, 'ok'); });
+  };
+  const save = async btn => run(btn, async () => {
+    await syncNow();
+    apply(await api('/api/campaigns/save', { id: S.campaign.id, name: S.campaign.name }));
+    toast(`A kampány elmentve: ${S.campaign.name}`, 'ok');
+  });
+  const open = async (btn, c) => {
+    const text = `A mostani munka (közös tartalom, termékek, sablon, partnerhalmaz) lecserélődik a(z) „${c.name}” kampányéra.` +
+      (S.campaign ? ` A(z) „${S.campaign.name}” kampány nem mentett módosításai elvesznek – ha kellenek, előbb nyomd meg a Mentés gombot.` : ' A mostani munka nincs kampányként mentve – ha kell még, előbb mentsd el.');
+    if (!await confirmBox('Kampány megnyitása', text, 'Megnyitás')) return;
+    await run(btn, async () => {
+      await syncNow();
+      const r = await api('/api/campaigns/open', { id: c.id });
+      const notes = [{ text: `Megnyitva: ${r.name}`, kind: 'ok' }].concat((r.notes || []).map(t => ({ text: t, kind: 'warn' })));
+      sessionStorage.setItem('campaignNotes', JSON.stringify(notes));
+      location.reload();
+    });
+  };
+  const duplicate = async (btn, c) => {
+    const name = await promptBox('Kampány duplikálása', 'Az új kampány neve', c.name + ' (másolat)', 'Duplikálás');
+    if (!name) return;
+    await run(btn, async () => { apply(await api('/api/campaigns/duplicate', { id: c.id, name })); toast(`Elkészült a másolat: ${name}. Nyisd meg, ha ezen dolgoznál tovább.`, 'ok', { timeout: 8000 }); });
+  };
+  const rename = async (btn, c) => {
+    const name = await promptBox('Kampány átnevezése', 'Új név', c.name, 'Átnevezés');
+    if (!name || name === c.name) return;
+    await run(btn, async () => apply(await api('/api/campaigns/rename', { id: c.id, name })));
+  };
+  const del = async (btn, c) => {
+    if (!await confirmBox('Kampány törlése', `A(z) „${c.name}” kampány törlődik a mentett kampányok közül. A mostani munka és a már legenerált vagy elküldött levelek nem változnak.`, 'Törlés', true)) return;
+    await run(btn, async () => apply(await api('/api/campaigns/delete', { id: c.id })));
+  };
+
+  function draw() {
+    const list = data.campaigns || [];
+    const cur = S.campaign;
+    const btn = (ic, label, fn, cls = 'btn-ghost') => h('button', { class: 'btn btn-sm ' + cls, onclick: e => fn(e.currentTarget) }, icon(ic, 15), label);
+    body.replaceChildren(
+      h('div', { class: 'camp-cur' },
+        h('div', { class: 'grow' },
+          h('div', { class: 'label-caps', text: 'Mostani munka' }),
+          h('div', { style: { fontWeight: 700, fontSize: '15px' }, text: cur ? cur.name : 'Nincs kampányként mentve' }),
+          h('div', { class: 'p-sub', text: 'Mentéskor a közös tartalom, a termékek, a sablon, a partnerhalmaz (a feltételeivel) és a küldés kampányneve kerül a kampányba.' })),
+        cur ? btn('save', 'Mentés', save, 'btn-primary') : null,
+        btn('plus', 'Mentés új kampányként…', saveAs, cur ? 'btn-outline' : 'btn-primary')),
+      list.length
+        ? h('div', { class: 'table-wrap', style: { maxHeight: '52vh', border: '1px solid var(--line)', borderRadius: '10px' } },
+          h('table', { class: 'img-results camp-list' }, h('tbody', null, list.map(c => h('tr', { class: c.current ? 'current' : '' },
+            h('td', null,
+              h('div', { style: { fontWeight: 700 }, text: c.name + (c.current ? ' (megnyitva)' : '') }),
+              h('div', { class: 'p-sub', text: [c.subject, c.template, c.products + ' termék', c.partnerSet || 'partnerhalmaz nélkül'].filter(Boolean).join(' · ') }),
+              h('div', { class: 'p-sub', text: `Mentve: ${fmtTime(c.updated)}` + (c.sendName ? ` · küldési kampánynév: ${c.sendName}` : '') })),
+            h('td', null, h('div', { class: 'acts' },
+              c.current ? null : btn('open', 'Megnyitás', b => open(b, c), 'btn-outline'),
+              btn('copy', 'Duplikálás', b => duplicate(b, c)),
+              btn('pen', 'Átnevezés', b => rename(b, c)),
+              btn('trash', 'Törlés', b => del(b, c)))))))))
+        : h('div', { class: 'note cream' }, icon('info'), h('div', { text: 'Még nincs mentett kampány. A mostani munkát a „Mentés új kampányként…” gombbal mentheted el; később innen nyithatod meg újra, vagy duplikálhatod a következő hírlevélhez.' })));
+  }
+  draw();
+  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) done(); } },
+    h('div', { class: 'modal wide camp', role: 'dialog' },
+      h('div', { class: 'mh' }, h('span', null, icon('folder', 18), ' Kampányok'), h('button', { class: 'x', title: 'Bezárás', onclick: done }, icon('x', 18))),
+      h('div', { class: 'mb' }, body),
+      h('div', { class: 'mf' }, h('button', { class: 'btn btn-primary', text: 'Kész', onclick: done }))));
+  document.addEventListener('keydown', key);
+  document.body.append(bg);
+}
+
+function defaultCampaignName() {
+  const subj = ((S.state && S.state.content && S.state.content['meta.subject']) || '').trim();
+  const d = new Date();
+  const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  return subj ? `${ym} ${subj}`.slice(0, 120) : `${ym} hírlevél`;
+}
+
 /* ------------------------------------------------------------------ 1. Adatok */
 
 function renderData() {
   const p = pane('adatok');
   p.replaceChildren(secHead('01 / Adatforrás', 'Partnerek',
-    'A partnerek jöhetnek a B2B partnertörzsből (célcsoport, képviselő, megye, besorolás és más tulajdonságok szerint összeállított halmaz) vagy Excel-fájlból. Ami minden partnernél ugyanaz, azt a Tartalom lépésben adod meg.'));
+    'A partnerek a B2B partnertörzsből jönnek: célcsoport (ország), képviselő, megye, besorolás és más tulajdonságok szerint összeállított halmaz. Ami minden partnernél ugyanaz, azt a Tartalom lépésben adod meg.'));
   if (!S.excel) {
-    p.append(b2bCard(), h('div', { class: 'or-sep' }, h('span', { text: 'vagy Excel-fájlból' })), dropZone(), formatCard());
+    p.append(b2bCard());
     return;
   }
-  p.append(S.excel.source === 'b2b' ? b2bFileCard() : fileCard(), statsRow());
+  p.append(b2bFileCard(), statsRow());
   for (const i of S.issues.partners.filter(i => i.scope === 'excel')) p.append(noteFor(i));
   p.append(partnerCard());
-}
-
-function dropZone() {
-  const im = S.import || {};
-  return h('div', { class: 'drop', id: 'dropZone' },
-    h('div', { class: 'big-ic' }, icon('sheet', 30)),
-    h('h3', null, 'Import Excel: ', h('span', { class: 'drop-name', text: im.excelName || '' })),
-    h('p', { class: 'drop-path', text: im.exists ? `Megvan: ${im.path} (módosítva: ${fmtTime(im.modTime)})` : `Itt keresem: ${im.path || ''} – még nincs ott.` }),
-    h('div', { class: 'btn-row', style: { justifyContent: 'center' } },
-      im.exists ? h('button', { class: 'btn btn-primary', onclick: e => busy(e.currentTarget, importExcel) }, icon('upload'), 'Betöltés') : null,
-      h('button', { class: im.exists ? 'btn btn-outline' : 'btn btn-primary', title: 'Csak ezzel a névvel olvasható be; a mappája bárhol lehet', onclick: e => busy(e.currentTarget, browseExcel) }, icon('open'), 'Tallózás…'),
-      h('button', { class: 'btn btn-outline', onclick: e => busy(e.currentTarget, saveDemo) }, icon('download'), 'Minta Excel mentése'),
-      h('button', { class: 'btn btn-ghost', onclick: () => openSettings('import') }, icon('gear', 16), 'Név és mappa…')),
-    h('p', { class: 'p-sub', style: { margin: '10px 0 0' }, text: 'A program csak ezzel a névvel olvas be Excelt (behúzva, tallózva vagy a fenti helyről). A név és a mappa a Beállításokban módosítható.' }));
-}
-
-async function importExcel() {
-  try { applyExcel(await api('/api/excel/import')); } catch (e) { toast(e.message, 'err', { timeout: 12000 }); }
-}
-
-function formatCard() {
-  const col = (name, req, note) => h('li', null, h('span', { class: 'swatch' + (req ? ' req' : '') }), h('span', { text: name }), h('span', { class: 'opt', text: req ? 'kötelező' : (note || 'opcionális') }));
-  return h('div', { class: 'card card-pad', style: { marginTop: '16px' } },
-    h('div', { class: 'card-title' }, icon('table'), 'Milyen legyen az Excel?'),
-    h('p', { class: 'card-sub', text: 'A program a fejléc szövegéből ismeri fel az oszlopokat, a sorrend tetszőleges. A „Minta Excel mentése” gomb kész, kitöltött példát ad.' }),
-    h('div', { class: 'cols-grid' },
-      h('div', null, h('div', { class: 'label-caps', text: '1. munkalap · Partnerek' }), h('ul', { class: 'col-list' },
-        col('Partner e-mail', true), col('Partner neve', true, ''), col('Területi képviselő', true), col('Képviselő kép link'),
-        col('Képviselő telefon'), col('Képviselő e-mail'), col('Képviselő területe'), col('Cégnév'))),
-      h('div', null, h('div', { class: 'label-caps', text: '2. munkalap · Termékek' }), h('ul', { class: 'col-list' },
-        col('Cikkszám', true), col('Cikknév', true), col('Cikk kép link'), col('Gomb link'),
-        col('Rövid leírás'), col('Ár'), col('Akció')))),
-    h('div', { class: 'note cream', style: { margin: '16px 0 0' } }, icon('info'),
-      h('div', null, 'Bármely további partner-oszlop változóként is használható (pl. „Partnerkód” → ', h('span', { class: 'tok', text: '{partnerkod}' }),
-        '). Ha egy oszlop fejléce sablonkulcs (pl. ', h('span', { class: 'tok', text: 'note.body' }), '), az adott partnernél felülírja a közös szöveget.')));
-}
-
-function fileCard() {
-  const ex = S.excel;
-  const abs = /^([a-zA-Z]:[\\/]|\/|\\\\)/.test(ex.path || '');
-  const sheets = [ex.partnerSheet, ex.productSheet].filter(Boolean).join(' · ');
-  return h('div', { class: 'card card-pad' },
-    h('div', { class: 'file-card' },
-      h('div', { class: 'file-ic' }, icon('sheet', 26)),
-      h('div', { style: { minWidth: 0, flex: 1 } },
-        h('div', { class: 'file-name', text: ex.fileName }),
-        abs ? h('div', { class: 'file-path', text: ex.path }) : null,
-        h('div', { class: 'file-meta', text: `Betöltve: ${fmtTime(ex.loadedAt)}${sheets ? ' · Munkalapok: ' + sheets : ''}` })),
-      h('button', { class: 'btn btn-ghost btn-sm', title: 'Lista bezárása', onclick: closeExcel, style: { alignSelf: 'flex-start' } }, icon('x', 16))),
-    h('div', { class: 'file-actions' },
-        abs ? h('button', { class: 'btn btn-primary btn-sm', title: 'Mentsd az Excelt, majd töltsd újra', onclick: e => busy(e.currentTarget, reloadExcel) }, icon('refresh', 16), 'Újratöltés') : null,
-        abs ? h('button', { class: 'btn btn-outline btn-sm', onclick: () => api('/api/excel/open').catch(e => toast(e.message, 'err')) }, icon('external', 16), 'Megnyitás Excelben') : null,
-        h('button', { class: 'btn btn-ghost btn-sm', onclick: e => busy(e.currentTarget, browseExcel) }, icon('open', 16), 'Másik fájl…'),
-        h('button', { class: 'btn btn-ghost btn-sm', title: 'Partnerek a B2B partnertörzsből (a webshop feliratkozói), Excel helyett', onclick: () => openPartnerSet() }, icon('users', 16), 'B2B partnertörzsből…'),
-        abs ? h('span', { class: 'p-sub', style: { marginLeft: 'auto' }, text: 'Az Excel módosítása után mentsd a fájlt, majd Újratöltés.' }) : null));
 }
 
 function statsRow() {
@@ -580,7 +645,7 @@ function columnsDetails() {
 }
 
 function applyExcel(r, quiet) {
-  if (r.import) S.import = r.import;
+  S.sizeResults = null;
   S.excel = normalizeExcel(r.excel || null);
   if (r.products) S.state.products = r.products;
   setIssues(r.issues);
@@ -595,53 +660,19 @@ function applyExcel(r, quiet) {
   if (S.tab === 'generalas') renderGenerate();
   if (!quiet && S.excel) {
     const errs = S.issues.partners.filter(i => i.level === 'error').length;
-    toast(`Betöltve: ${S.excel.partners.length} partner, ${(S.excel.products || []).length} termék` + (errs ? ` · ${errs} hiba` : ''), errs ? 'warn' : 'ok');
+    toast(`Betöltve: ${S.excel.partners.length} partner` + (errs ? ` · ${errs} hiba` : ''), errs ? 'warn' : 'ok');
   }
-}
-
-async function browseExcel() {
-  try {
-    const r = await api('/api/excel/browse');
-    if (r.cancelled) return;
-    applyExcel(r);
-  } catch (e) { toast(e.message, 'err'); }
-}
-
-async function reloadExcel() {
-  try { applyExcel(await api('/api/excel/reload')); } catch (e) { toast(e.message, 'err'); }
 }
 
 async function closeExcel() {
   const b2b = S.excel && S.excel.source === 'b2b';
-  if (!await confirmBox('Lista bezárása', b2b ? 'A partnerhalmaz kikerül a hírlevélből (a partnertörzs és a mentett halmazok megmaradnak). A termékek is megmaradnak.' : 'A partnerlista kikerül a programból (az Excel-fájl nem változik). A termékek megmaradnak.', 'Bezárás')) return;
+  if (!await confirmBox('Lista bezárása', b2b ? 'A partnerhalmaz kikerül a hírlevélből (a partnertörzs és a mentett halmazok megmaradnak). A termékek is megmaradnak.' : 'A partnerlista kikerül a programból. A termékek megmaradnak.', 'Bezárás')) return;
   try {
     const r = await api('/api/excel/close');
     S.excel = null;
     setIssues(r.issues);
     S.sel = new Set(); S.pv = -1;
     renderData(); refreshTokenNote(); renderPreviewSelect(); refreshPreview();
-  } catch (e) { toast(e.message, 'err'); }
-}
-
-async function saveDemo() {
-  try {
-    const r = await api('/api/demo/save');
-    if (r.cancelled) return;
-    if (r.savedOnly) { toast(`A minta Excel elmentve (${r.savedOnly}), de más néven, ezért nem töltöttem be: a program csak a(z) „${(S.import || {}).excelName}” nevű Excelt olvassa.`, 'warn', { timeout: 12000 }); return; }
-    applyExcel(r, true);
-    toast('A minta Excel elmentve és betöltve. Nyisd meg Excelben, írd át a saját partnereidre, mentsd, majd nyomd meg az Újratöltés gombot.', 'ok', { timeout: 9000 });
-  } catch (e) { toast(e.message, 'err'); }
-}
-
-async function uploadExcel(file) {
-  if (!/\.(xlsx|xlsm)$/i.test(file.name)) {
-    toast('Csak .xlsx (vagy .xlsm) munkafüzet tölthető be. A régi .xls fájlt mentsd el Excelben .xlsx formátumban.', 'warn');
-    return;
-  }
-  try {
-    const r = await api('/api/excel/upload', file, { raw: true, headers: { 'X-Filename': encodeURIComponent(file.name) } });
-    applyExcel(r);
-    setTab('adatok');
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -663,7 +694,8 @@ function setupDrop() {
     if (tpls.length) uploadTemplates(tpls);
     else if (json) b2bImportFile(json);
     else if (txt) b2bImportSourcesText(txt);
-    else if (files[0]) uploadExcel(files[0]);
+    else if (files[0] && /\.(xlsx|xlsm|xls)$/i.test(files[0].name)) toast('Excel-fájlból már nem lehet partnereket vagy termékeket betölteni: a partnerek a B2B partnertörzsből, a termékek a cikktörzsből („Új termék”) jönnek.', 'warn', { timeout: 12000 });
+    else if (files[0]) toast(`Ez a fájl nem tölthető be: ${files[0].name}. Behúzható: sablon (.html, .zip), partnertörzs-export (.json), partnerforrás-lista (.txt).`, 'warn', { timeout: 10000 });
   });
 }
 
@@ -900,21 +932,19 @@ function renderProducts() {
   const p = pane('termekek');
   const list = S.state.products;
   const sel = list.filter(x => x.on).length;
-  const exN = S.excel && S.excel.products ? S.excel.products.length : 0;
   p.replaceChildren(
     secHead('03 / Ajánlat', 'Termékek',
-      'Az Excel Termékek munkalapjáról. Itt ki-be kapcsolhatod, sorba rendezheted és javíthatod őket – a változás csak a hírlevélre hat, az Excel-fájlt nem módosítja.'),
+      'A termékeket az „Új termék” gombbal veheted fel a webshop friss cikktörzséből. Itt ki-be kapcsolhatod, sorba rendezheted és javíthatod őket – a változás csak a hírlevélre hat.'),
     h('div', { class: 'toolbar' },
       h('div', { class: 'count-big' }, `${sel} termék a levélben `, h('small', { text: `/ ${list.length} betöltve` })),
       h('div', { class: 'grow' }),
-      exN ? h('button', { class: 'btn btn-outline btn-sm', onclick: e => busy(e.currentTarget, reloadProducts) }, icon('refresh', 16), 'Újratöltés az Excelből') : null,
       list.length ? h('button', { class: 'btn btn-ghost btn-sm btn-danger', title: 'Az összes termék törlése a hírlevélből', onclick: () => resetData(true, false) }, icon('trash', 16), 'Összes törlése') : null,
       h('button', { class: 'btn btn-primary btn-sm', onclick: openPicker }, icon('plus', 16), 'Új termék')),
     autoLoginCard(),
     h('div', { id: 'pGeneral' }),
     list.length > MAX_PRODUCT_CARDS ? h('div', { class: 'note warn' }, icon('alert'), h('div', null, `${list.length} termék van betöltve – ez nem hírlevél-terméklista (egy levélbe legfeljebb 48 kerülhet). Csak az első ${MAX_PRODUCT_CARDS} látszik. `,
       h('button', { class: 'linkbtn', text: 'Összes törlése', onclick: () => resetData(true, false) }))) : null,
-    h('div', { id: 'plist' }, list.length ? list.slice(0, MAX_PRODUCT_CARDS).map(productCard) : h('div', { class: 'card empty' }, 'Még nincs termék. Tölts be Excelt Termékek munkalappal, vagy az „Új termék” gombbal keress a cikktörzsben.')));
+    h('div', { id: 'plist' }, list.length ? list.slice(0, MAX_PRODUCT_CARDS).map(productCard) : h('div', { class: 'card empty' }, 'Még nincs termék. Az „Új termék” gombbal keress a cikktörzsben.')));
   updateProductIssues();
   renderSteps();
   lookupImages();
@@ -1511,17 +1541,6 @@ function openPicker() {
   refreshFeed(false); // friss cikktörzs (az aktív ország saját vagy alapértelmezett címéről): csak ha a szerveren változott
 }
 
-async function reloadProducts() {
-  if (!await confirmBox('Termékek újratöltése', 'A termékek az Excel Termékek munkalapjáról töltődnek be újra, az itt végzett módosítások elvesznek. (Ha az Excelt azóta módosítottad, előbb az Adatok lépésben töltsd újra a fájlt.)', 'Újratöltés')) return;
-  try {
-    const r = await api('/api/excel/products');
-    S.state.products = r.products;
-    setIssues(r.issues);
-    renderProducts(); refreshPreview();
-    toast('A termékek újratöltve az Excelből.', 'ok');
-  } catch (e) { toast(e.message, 'err'); }
-}
-
 function updateProductIssues() {
   const gen = $('#pGeneral');
   if (!gen) return;
@@ -1550,7 +1569,7 @@ function renderCheck() {
   const groups = [
     { t: 'Közös tartalom', ic: 'pen', list: contentIssues('content') },
     { t: 'Termékek', ic: 'grid', list: contentIssues('product') },
-    { t: 'Excel és partnerek', ic: 'users', list: S.issues.partners },
+    { t: 'Partnerek', ic: 'users', list: S.issues.partners },
   ];
   p.replaceChildren(
     secHead('04 / Ellenőrzés', 'Minden rendben a kiküldéshez?',
@@ -1560,7 +1579,47 @@ function renderCheck() {
       h('div', null, h('h3', { text: title }), h('p', { text: sub + (blocked ? ` Kimaradó partner: ${blocked}.` : '') }))),
     groups.map(g => issueGroup(g)),
     b2bImportCard(),
+    mailSizeCard(),
     imageCard());
+}
+
+// Levélméret: a Gmail a kb. 100 KB-nál nagyobb levelet levágja („Az üzenet le van vágva”), ilyenkor a
+// lábléc és a leiratkozó link sem látszik. A mérés a kijelölt partnerek kész levelein fut (UTM-mel együtt).
+function mailSizeCard() {
+  const r = S.sizeResults;
+  const card = h('div', { class: 'card card-pad' },
+    h('div', { class: 'card-title' }, icon('mail'), 'Levélméret (Gmail-levágás)'),
+    h('p', { class: 'card-sub', text: 'A Gmail a kb. 100 KB-nál nagyobb levelet levágja („Az üzenet le van vágva”): a levél alja, a lábléc és a leiratkozó link sem látszik. Itt partnerenként lemérheted a kész levelek méretét (a képek nem számítanak bele, csak a levél szövege és felépítése).' }),
+    h('button', { class: 'btn btn-dark', dataset: { busy: 'Mérés…' }, onclick: e => busy(e.currentTarget, checkMailSizes) }, icon('mail', 16), r ? 'Újramérés' : 'Levélméret ellenőrzése'));
+  if (!r) return card;
+  const kb = b => Math.ceil(b / 1024) + ' KB';
+  const over = r.over || [], near = r.near || [];
+  const cls = over.length ? 'err' : near.length ? 'warn' : 'ok';
+  const msg = over.length
+    ? `${over.length} levél nagyobb ${r.limitKB} KB-nál – ezeket a Gmail levágja. Rövidíts a szövegen, vagy vegyél ki termékeket.`
+    : near.length ? `${near.length} levél közel van a határhoz (${r.nearKB}–${r.limitKB} KB). Most még nem vágja le a Gmail, de ne nőjön tovább.`
+      : `Minden levél a határ alatt van.`;
+  card.append(h('div', { class: 'note ' + cls, style: { margin: '16px 0 8px' } }, icon(cls === 'ok' ? 'check' : cls === 'err' ? 'error' : 'alert'),
+    h('div', { text: `${r.checked} levél mérve, a legnagyobb ${kb(r.max.bytes)}${r.max.name ? ' (' + r.max.name + ')' : ''}. ` + msg })));
+  const list = over.concat(near).slice(0, 100);
+  if (list.length) {
+    card.append(h('div', { class: 'table-wrap', style: { maxHeight: '320px', border: '1px solid var(--line)', borderRadius: '10px' } },
+      h('table', { class: 'img-results' }, h('tbody', null, list.map(x => h('tr', null,
+        h('td', null, h('div', { style: { fontWeight: 700 }, text: x.name || '(név nélkül)' }), h('div', { class: 'p-sub', text: x.email })),
+        h('td', { class: 'dim', text: kb(x.bytes) }),
+        h('td', null, h('span', { class: 'pill ' + (x.bytes > r.limitKB * 1024 ? 'err' : 'warn'), text: x.bytes > r.limitKB * 1024 ? 'levágja' : 'közel' })),
+        h('td', null, x.index >= 0 ? h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { setTab('adatok'); setPreviewPartner(x.index); } }, 'Előnézet', icon('right', 14)) : null)))))));
+    if (over.length + near.length > list.length) card.append(h('div', { class: 'more-row', text: `…és még ${over.length + near.length - list.length} levél.` }));
+  }
+  return card;
+}
+
+async function checkMailSizes() {
+  try {
+    await syncNow();
+    S.sizeResults = await api('/api/mailsize', { only: S.excel ? [...S.sel] : [] });
+    renderCheck();
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 // A B2B partnertörzs legutóbbi beolvasása: rekordszám, formátum (lista / számozott objektum),
@@ -2006,7 +2065,7 @@ async function renderSend() {
     h('div', { id: 'pmJob' }),
     h('div', { class: 'card card-pad' },
       h('div', { class: 'card-title' }, icon('refresh'), 'Visszajelzések és leiratkozottak'),
-      h('p', { class: 'card-sub', text: 'A Postmark letiltott címei (végleges visszapattanás, spamjelzés, leiratkozás) CSV-be menthetők az Excel vagy a partnertörzs frissítéséhez. Egy saját leiratkozott-lista (bármilyen CSV, amiben e-mail címek vannak) is betölthető: ezek a címek soha nem kapnak levelet.' }),
+      h('p', { class: 'card-sub', text: 'A Postmark letiltott címei (végleges visszapattanás, spamjelzés, leiratkozás) CSV-be menthetők a partnertörzs frissítéséhez. Egy saját leiratkozott-lista (bármilyen CSV, amiben e-mail címek vannak) is betölthető: ezek a címek soha nem kapnak levelet.' }),
       h('div', { class: 'btn-row' },
         h('button', { class: 'btn btn-outline btn-sm', disabled: !pm.live.set, dataset: { busy: 'Lekérés…' }, onclick: e => busy(e.currentTarget, pmFeedback) }, icon('download', 16), 'Visszajelzések frissítése'),
         h('button', { class: 'btn btn-outline btn-sm', onclick: pmImportUnsubs }, icon('upload', 16), 'Leiratkozottak importálása…'),
@@ -3252,8 +3311,7 @@ function b2bFileCard() {
     h('div', { class: 'file-actions' },
       h('button', { class: 'btn btn-primary btn-sm', onclick: () => openPartnerSet(info.group, info) }, icon('pen', 16), 'Halmaz módosítása…'),
       h('button', { class: 'btn btn-outline btn-sm', dataset: { busy: 'Frissítés…' }, onclick: e => busy(e.currentTarget, () => b2bRefreshLoaded(info)) }, icon('refresh', 16), 'Frissítés most'),
-      h('button', { class: 'btn btn-ghost btn-sm', onclick: () => openRepPhotos(info.group) }, icon('user', 16), 'Képviselő-fotók…'),
-      h('button', { class: 'btn btn-ghost btn-sm', onclick: e => busy(e.currentTarget, browseExcel) }, icon('open', 16), 'Excel helyette…')));
+      h('button', { class: 'btn btn-ghost btn-sm', onclick: () => openRepPhotos(info.group) }, icon('user', 16), 'Képviselő-fotók…')));
 }
 
 async function b2bRefreshLoaded(info) {
@@ -3666,10 +3724,10 @@ async function openSources(focusGroup, after) {
 // Alaphelyzet: a betöltött termékek és/vagy partnerek törlése.
 async function resetData(products, partners) {
   const parts = [];
-  if (products) parts.push(`A hírlevél ${S.state.products.length} terméke törlődik (az Excel-fájl és a cikktörzs nem változik).`);
+  if (products) parts.push(`A hírlevél ${S.state.products.length} terméke törlődik (a cikktörzs nem változik).`);
   if (partners && S.excel) parts.push(S.excel.source === 'b2b'
     ? 'A betöltött partnerhalmaz kikerül (a partnertörzs, a források és a mentett halmazok megmaradnak).'
-    : 'A betöltött partnerlista kikerül (az Excel-fájl nem változik).');
+    : 'A betöltött partnerlista kikerül.');
   if (!parts.length) { toast('Nincs betöltött termék vagy partner.', 'info'); return; }
   if (!await confirmBox('Alaphelyzet', parts.join('\n'), 'Törlés', true)) return;
   try {
@@ -3693,47 +3751,13 @@ async function resetData(products, partners) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
-// Beállítások: import Excel neve és mappája, cikktörzs címe, partnertörzs-források, alaphelyzet.
+// Beállítások: cikktörzs címe, partnertörzs-források, képtár (FTP), átvitel, alaphelyzet.
 async function openSettings(focus) {
   let st, b2;
   try { [st, b2] = await Promise.all([api('/api/settings'), b2bLoadState()]); } catch (e) { toast(e.message, 'err'); return; }
-  S.import = st.import;
   const sec = (id, ic, title, sub, ...body) => h('section', { class: 'set-sec', id: 'set-' + id },
     h('div', { class: 'set-h' }, h('div', { class: 'group-ic' }, icon(ic, 18)), h('div', null, h('h3', { text: title }), h('p', { class: 'p-sub', text: sub }))),
     body);
-
-  // import Excel
-  const nameInp = h('input', { class: 'inp', value: st.import.excelName, spellcheck: false, placeholder: st.import.defaultName });
-  const dirTxt = h('div', { class: 'set-path' });
-  const status = h('div', { class: 'set-status' });
-  const renderImport = im => {
-    S.import = im;
-    nameInp.value = im.excelName;
-    dirTxt.textContent = im.excelDir + (im.excelDir === im.defaultDir ? '  (a program mappája)' : '');
-    status.replaceChildren(im.exists
-      ? h('span', { class: 'pill ok', text: `megvan · módosítva: ${fmtTime(im.modTime)}` })
-      : h('span', { class: 'pill warn', text: 'ezen a helyen még nincs ilyen fájl' }));
-    if (!S.excel) renderData();
-  };
-  const saveImport = async (body) => {
-    try { renderImport((await api('/api/settings/save', body)).import); toast('Az import Excel beállítása mentve.', 'ok'); } catch (e) { toast(e.message, 'err'); }
-  };
-  nameInp.addEventListener('keydown', e => { if (e.key === 'Enter') saveImport({ excelName: nameInp.value }); });
-  renderImport(st.import);
-  const importSec = sec('import', 'sheet', 'Import Excel', 'Ha Excelből dolgozol, a program csak ezt a nevű fájlt olvassa be: induláskor a megadott mappából, illetve behúzva vagy tallózva bárhonnan.',
-    h('div', { class: 'set-grid' },
-      h('label', { class: 'label-caps', text: 'Pontos fájlnév' }),
-      h('div', { class: 'set-row' }, nameInp,
-        h('button', { class: 'btn btn-outline btn-sm', text: 'Mentés', onclick: () => saveImport({ excelName: nameInp.value }) }),
-        h('button', { class: 'btn btn-ghost btn-sm', text: 'Alapértelmezett', title: st.import.defaultName, onclick: () => saveImport({ excelName: '' }) })),
-      h('label', { class: 'label-caps', text: 'Mappa' }),
-      h('div', { class: 'set-row' }, dirTxt,
-        h('button', { class: 'btn btn-outline btn-sm', onclick: async () => { try { renderImport((await api('/api/settings/folder')).import); } catch (e) { toast(e.message, 'err'); } } }, icon('folder', 15), 'Mappa…'),
-        h('button', { class: 'btn btn-ghost btn-sm', text: 'A program mappája', onclick: () => saveImport({ excelDir: '' }) }),
-        h('button', { class: 'btn btn-ghost btn-sm', title: 'A mappa megnyitása', onclick: () => api('/api/settings/open').catch(e => toast(e.message, 'err')) }, icon('external', 15))),
-      h('label', { class: 'label-caps', text: 'Állapot' }),
-      h('div', { class: 'set-row' }, status,
-        h('button', { class: 'btn btn-primary btn-sm', onclick: async e => { await busy(e.currentTarget, importExcel); } }, icon('upload', 15), 'Betöltés most'))));
 
   // cikktörzs
   const o = feedOpts();
@@ -3787,7 +3811,7 @@ async function openSettings(focus) {
         h('div', { class: 'p-sub', text: 'Minden beállítás az első indításkori értékre áll (a régiekről másolat készül). Ha a program el sem indul rendesen: EnergofishHirlevel.exe -alaphelyzet' })),
       h('button', { class: 'btn btn-dark btn-sm', onclick: () => openFactoryReset() }, icon('reset', 15), 'Visszaállítás…')));
 
-  const nav = h('div', { class: 'set-nav' }, [['import', 'Import Excel'], ['feed', 'Cikktörzs'], ['sources', 'Partnertörzs-források'], ['ftp', 'Képtár (FTP)'], ['transfer', 'Átvitel'], ['reset', 'Alaphelyzet']].map(([id, t]) =>
+  const nav = h('div', { class: 'set-nav' }, [['feed', 'Cikktörzs'], ['sources', 'Partnertörzs-források'], ['ftp', 'Képtár (FTP)'], ['transfer', 'Átvitel'], ['reset', 'Alaphelyzet']].map(([id, t]) =>
     h('button', { type: 'button', text: t, onclick: () => { const el = document.getElementById('set-' + id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } })));
   const done = () => { document.removeEventListener('keydown', key); bg.remove(); };
   const key = e => { if (e.key === 'Escape' && !document.querySelector('.modal-bg + .modal-bg')) done(); };
@@ -3795,7 +3819,7 @@ async function openSettings(focus) {
     h('div', { class: 'modal settings', role: 'dialog' },
       h('div', { class: 'mh' }, h('span', null, icon('gear', 18), ' Beállítások'), h('button', { class: 'x', title: 'Bezárás', onclick: done }, icon('x', 18))),
       nav,
-      h('div', { class: 'mb' }, importSec, feedSec, srcSec, ftpSec, transferSec, resetSec),
+      h('div', { class: 'mb' }, feedSec, srcSec, ftpSec, transferSec, resetSec),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-primary', text: 'Kész', onclick: done }))));
   document.body.append(bg);
   document.addEventListener('keydown', key);
@@ -4114,8 +4138,15 @@ async function init() {
   }
   Object.assign(S, {
     fields: d.fields, groups: d.groups, templates: d.templates, tokens: d.tokens, defaults: d.defaults,
-    sample: d.sample, state: d.state, excel: d.excel, mode: d.mode, config: d.config, feedURL: d.feedURL, import: d.import, feedCountries: d.feedCountries || [],
+    sample: d.sample, state: d.state, excel: d.excel, mode: d.mode, config: d.config, feedURL: d.feedURL, feedCountries: d.feedCountries || [],
+    campaign: d.campaign || null,
   });
+  renderCampaignBtn();
+  try {
+    const notes = JSON.parse(sessionStorage.getItem('campaignNotes') || 'null');
+    sessionStorage.removeItem('campaignNotes');
+    if (notes) for (const n of notes) toast(n.text, n.kind, { timeout: n.kind === 'ok' ? 6000 : 16000 });
+  } catch (e) { /* nincs üzenet */ }
   setInterval(() => api('/api/heartbeat').catch(() => {}), 20000);
   try {
     S.state = S.state || {};
@@ -4158,7 +4189,7 @@ function showRecovery(err) {
   console.error(err);
   const box = h('div', { class: 'recovery card card-pad' },
     h('div', { class: 'card-title' }, icon('alert'), 'A program felülete nem tudott betöltődni'),
-    h('p', { class: 'card-sub', text: 'Valószínűleg egy hibás betöltött adat (pl. rossz Excel) okozza. Az alábbi gombokkal helyreállíthatod; a hozzáadott sablonok, a letöltött partnertörzs és a cikktörzs megmaradnak.' }),
+    h('p', { class: 'card-sub', text: 'Valószínűleg egy hibás betöltött adat okozza. Az alábbi gombokkal helyreállíthatod; a hozzáadott sablonok, a letöltött partnertörzs és a cikktörzs megmaradnak.' }),
     h('div', { class: 'note err' }, icon('error'), h('div', { text: 'Hiba: ' + (err && err.message ? err.message : String(err)) })),
     h('div', { class: 'btn-row' },
       h('button', { class: 'btn btn-primary', onclick: async e => {
@@ -4188,7 +4219,7 @@ async function openFactoryReset() {
     const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', role: 'dialog' },
       h('div', { class: 'mh', text: 'Visszaállítás alapállapotba' }),
       h('div', { class: 'mb' },
-        h('p', { style: { margin: '0 0 10px' }, text: 'A program úgy indul újra, mintha most használnád először: a közös tartalom a tervezői mintára, a termékek a mintatermékekre állnak vissza, a betöltött partnerlista, az import Excel beállítása, a kimeneti mappa és a cikktörzs címe alapértékre kerül.' }),
+        h('p', { style: { margin: '0 0 10px' }, text: 'A program úgy indul újra, mintha most használnád először: a közös tartalom a tervezői mintára, a termékek a mintatermékekre állnak vissza, a betöltött partnerlista, a megnyitott kampány jelölése, a kimeneti mappa és a cikktörzs címe alapértékre kerül.' }),
         h('p', { class: 'p-sub', style: { margin: '0 0 12px' }, text: 'A régi beállításokról másolat készül (beallitasok-mentes-….json a beállítások mappájában). A hozzáadott sablonok, a letöltött partnertörzs és a cikktörzs megmaradnak.' }),
         h('label', { class: 'ps-check' }, src, 'A partnertörzs-források (linkek) is törlődjenek'),
         h('label', { class: 'ps-check', style: { marginTop: '6px' } }, b2b, 'A mentett partnerhalmazok és képviselő-fotók is törlődjenek')),

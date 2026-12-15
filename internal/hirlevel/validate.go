@@ -253,7 +253,7 @@ func ValidateProducts(c Content, products []Product) []Issue {
 	}
 	switch {
 	case sel == 0:
-		add(LevelError, -1, "", "Nincs kiválasztott termék: tölts be terméklistát az Excelből, vagy vegyél fel terméket.")
+		add(LevelError, -1, "", "Nincs kiválasztott termék: vegyél fel terméket az „Új termék” gombbal (a cikktörzsből).")
 	case sel > MaxNewsletterProducts:
 		add(LevelError, -1, "", fmt.Sprintf("%d termék van kiválasztva – egy levélbe legfeljebb %d kerülhet (javasolt 3, 6 vagy 9). Kapcsolj ki termékeket, vagy a Termékek lépésben: Összes törlése.", sel, MaxNewsletterProducts))
 	case sel > 12:

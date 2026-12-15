@@ -498,8 +498,10 @@ func (a *App) apiB2BOptions(w http.ResponseWriter, r *http.Request) (any, error)
 func (a *App) excelIsB2B() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.excel != nil && a.excel.Source == "b2b"
+	return a.excelIsB2BLocked()
 }
+
+func (a *App) excelIsB2BLocked() bool { return a.excel != nil && a.excel.Source == "b2b" }
 
 // apiB2BPresets a mentett partnerhalmazok kezelése.
 func (a *App) apiB2BPresets(w http.ResponseWriter, r *http.Request) (any, error) {

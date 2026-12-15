@@ -35,10 +35,12 @@ Utolsó frissítés: 2026-12-15 (kiadott verzió: **1.4.43**, felhasználói dok
 Windowsos asztali program (egyetlen exe, telepítés nélkül), amely partnerenként legenerálja és
 Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 
-- **Partnerek:** a B2B partnertörzsből (Webgalamb JSON-export célcsoportonként: B2B HU, SK, CZ, COM, AT, DE,
-  RO, ES, RS – tokenes linkekkel) vagy Excelből.
-- **Termékek:** Excel 2. munkalapjáról vagy az „Új termék” keresővel a webshop cikktörzséből (XML feed,
-  országonként).
+- **Partnerek:** csak a B2B partnertörzsből (Webgalamb JSON-export célcsoportonként: B2B HU, SK, CZ, COM, AT,
+  DE, RO, ES, RS – tokenes linkekkel). **Excel-bemenet 1.4.44 óta nincs** (a felhasználó döntése, 2026-12-15:
+  „csak netes táblákból fogunk dolgozni”); a beépített demó-Excel csak az önteszt és a tesztek adatforrása
+  (`loadExcelData`, `loadDemoPartners`), az `ExcelData` típus a belső partnerlista-tároló maradt.
+- **Termékek:** az „Új termék” keresővel a webshop cikktörzséből (XML feed, országonként).
+- **Kampányok (1.4.44):** a munkaállapot néven mentése / újranyitása / duplikálása (`app_campaigns.go`).
 - **Közös tartalom** (tárgy, borító, személyes levél, ajánlat, képviselő-blokk, lábléc) a programban.
 - **Sablonok:** a tervező (Claude Design) által készített HTML-sablonok; az app csak kitölti őket.
 - **Lépések a felületen:** 1. Adatok → 2. Tartalom → 3. Termékek → 4. Ellenőrzés → 5. Generálás → 6. Küldés.
@@ -97,8 +99,7 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 - **Verziószám:** egységes `1.4.<n>` (program, kiadás, Windows fájlverzió). A forrásban mindig a legutóbbi
   kiadás száma áll (a `release.ps1` emeli); a README changelog is kiadásszámot használ. 1.4.43-ig az `<n>` a
   GitHub Actions futásszáma volt, azóta a helyi szkript folytatja a számozást.
-- **Parancssori kapcsolók (`main.go`):** `-batch -excel -sablon (v1|v2|v6|v6t|v9|id) -kimenet -tartalom -eml
-  -felado`, `-bongeszo`, `-nem-nyit`, `-debug`, `-beallitasok <mappa>`, `-onteszt`, `-fustteszt`,
+- **Parancssori kapcsolók (`main.go`):** `-bongeszo`, `-nem-nyit`, `-debug`, `-beallitasok <mappa>`, `-onteszt`, `-fustteszt`,
   `-feedteszt [-feed]`, `-partnerteszt B2B_HU`, `-alaphelyzet`, `-port`.
 - GitHub-műveletek a `gh` CLI-vel (`gh release list`, `gh run list`, `gh run cancel`).
 
@@ -118,6 +119,7 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 | `app_settings.go` | beállítások, alaphelyzet, mappák |
 | `app_templates.go` | sablonimport (html/zip), törlés, átnevezés, `handleAsset` (könyvtár → LocalDir → 302 a webes képtárra) |
 | `app_transfer.go` | beállítások átvitele (`.efbeall`) |
+| `app_campaigns.go` | kampányok: `kampanyok\<ÉÉÉÉHHNN-ÓÓPPMM-xxxx>.json` (tartalom, termékek, sablon, partnerhalmaz szűrője, Postmark-kampánynév; partneradat és token nincs benne), API `/api/campaigns[/save|open|duplicate|rename|delete]`; az aktuális kampány a `beallitasok.json` `campaign`/`campaignName` mezőjében |
 | `secret_windows.go` | DPAPI titkosítás (máshol: `secret_other.go`) |
 | `keepawake_windows.go` | `SetThreadExecutionState` (időzítés alatt nem alszik el a gép) |
 | `platform_windows.go`, `dialogs.go` | WebView2 ablak, DPI, natív fájlválasztók |
@@ -135,13 +137,14 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 | `feed.go`, `feedcountry.go`, `feedstore.go` | cikktörzs (HU `<Termek>` magyar mezőkkel, külföldi `<Product>` angol mezőkkel, tizedesvesszős ár), országok (hu/at/cz/sk/en/ro/es: pénznem, nettó felirat), tárolás, feltételes frissítés, pótnév |
 | `validate.go`, `imagecheck.go` | ellenőrzés, képek letöltése és mérése (képviselőfotók is) |
 | `generate.go`, `send.go`, `postmark.go` | generálás (HTML, EML, CSV, áttekintő), küldési terv (UTM, List-Unsubscribe, kizárások, teszt-token csere), Postmark REST kliens |
+| `mailsize.go` | levélméret / Gmail-levágás: `GmailClipBytes` (100 KB), `GmailNearBytes` (90 KB), `MailHTML` (küldéssel egyező HTML UTM-mel), `MeasureMailSizes`; API `/api/mailsize`; a `Generate` és a `BuildSendPlan` is figyelmeztet a partnerek nevével |
 | `outlookimg.go` | WEBP → PNG (`WebpToPNG`, `OutlookSafeHTML`, `AddWebpTwins`), `CheckRepPhoto` (PNG, ≥ 64×64 px, ≤ 2 MB; a feltöltő 192×192-re méretez) |
 | `lightonly.go` | „csak világos” jelölés régi, nem szabály szerinti hozzáadott sablonokra |
 | `ftpsync.go` | FTP-szinkron, távoli képlista |
 
 ### Felhasználói adatok a gépen: `%APPDATA%\EnergofishHirlevel\`
 
-`beallitasok.json` (állapot, tartalom, termékek, options), `naplo.txt`, `postmark.json` + `postmark-tokenek.dat`
+`beallitasok.json` (állapot, tartalom, termékek, options, megnyitott kampány), `kampanyok\` (mentett kampányok), `naplo.txt`, `postmark.json` + `postmark-tokenek.dat`
 (DPAPI), `ftp.json` + `ftp-jelszo.dat` (DPAPI), `partnerforrasok.dat` (DPAPI; a program mellé tett
 `partnerforrasok.txt`-t beolvassa, titkosítja és törli), `partnertorzs-<célcsoport>.dat`, `cikktorzs\`
 (tömörített feed-gyorsítótár), `sablonok\` (hozzáadott sablonok), `sajat-kepek\` (alapértelmezett saját
@@ -167,8 +170,7 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   link). Paraméter ID-k nyelvfüggetlenek; kihagyott ID-k: 5, 8, 29, 35, 40. EN feed `energofish.en` →
   `energofish.com` javítás. Név nélküli külföldi cikkeknél pótnév (főtermék + méret/szín).
 - **Auto-login (1.4.26):** kapcsoló; saját domainre mutató termék- és ajánlatlinkek végére `&v=<Token>` (UTM
-  után). Előnézetben és teszt módokban helyettesítő token. (A README 89. sora még a régi „nem kerül a
-  linkekbe” állapotot írja – javítandó.)
+  után). Előnézetben és teszt módokban helyettesítő token.
 - **Postmark (1.4):** módok: Validálás (`POSTMARK_API_TEST`) → Sandbox → Belső teszt (`[TESZT]` tárgy) → Éles
   (Custom unsubscribe streamen, címzettszám beírásával). Teszt módokban helyettesítő leiratkozó link. Batch
   500/köteg, újrapróbálás, „bizonytalan” köteget nem küld újra. CSV-napló a kimeneti mappában
@@ -285,6 +287,10 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
 - **2026-10-29 · 1.4.43** – képviselőfotók PNG-ben, Képtár… választás és Alapértelmezett gomb; dok. 1.1.
 - **2026-10-30 · dok. 1.2** – képek a hírlevélben, visszajelzések/leiratkozottak, régi .webp fotók.
 - **2026-11-25** – ez a projektmemória (`CLAUDE.md`) elkészült.
+- **2026-12-15 · 1.4.44** – kampányok (mentés, megnyitás, duplikálás, átnevezés, törlés; fejléc Kampány
+  gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
+  az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
+  javítva.
 - **2026-12-15** – átköltözés a `vferenc-creator/hirlevelgen` repóba, helyi fejlesztés Windowson
   (`C:\Github\hirlevelgen`); helyi kiadó szkript (`release.ps1`), a CI csak kézi indításra, kiadást nem
   készít; a `dist/` kikerült a gitből.
@@ -323,14 +329,12 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
 
 - **Ötletlista (2026-10-28), még nem megvalósítva:**
   1. Kampányeredmények az appban (Postmark megnyitás/kattintás kampányonként, termékenként, képviselőnként).
-  2. Korábbi kampányok mentése, újranyitása, duplikálása.
   3. Utolsó ellenőrzés küldés előtt a cikktörzs alapján (elfogyott / árváltozás / lekerült termék).
   4. Frissítés-értesítő induláskor (új GitHub-kiadás).
   6. Kézbesíthetőségi ellenőrzés (DKIM, Return-Path a Postmarkból).
   7. Képoptimalizálás feltöltéskor (1200 px, tömörítés).
   8. Saját nyelvű levél külföldi partnereknek (országonkénti tartalomkészlet).
-  9. Gmail-levágás (102 KB) figyelése partnerenként a kitöltött levélen.
-  (Az 5. – beállítások átvitele – 1.4.42-ben elkészült.)
-- README 89. sor: elavult mondat a tokenről (az auto-login 1.4.26 óta létezik) – javítandó.
+  (Elkészült: 5. beállítások átvitele – 1.4.42; 2. kampányok és 9. Gmail-levágás – 1.4.44.)
+  Új ötlet (2026-12-15): 10. a kampányok bekerülése a `.efbeall` átvitelbe (most nincsenek benne).
 - A Postmark fiók jóváhagyása és a „Manage unsubscribes on your own” (Custom) beállítás az éles küldés
   előfeltétele (a felhasználó oldalán).

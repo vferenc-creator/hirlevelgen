@@ -2,8 +2,8 @@
 
 Windowsos asztali program, amely egy partnerlistából **partnerenként legenerálja a hírlevelet** a tervezett Energofish-sablonok (v1 Sötét lemez, v2 Waterside, v6 Ősz (avar), v6t Tél, v9 Kiárusítás) valamelyikével.
 
-- Ami partnerenként más (e-mail, név, területi képviselő és a fotója, elérhetőségei), az a **B2B partnertörzsből** (célcsoport, képviselő, megye, besorolás… szerint összeállított halmaz, 1.3) vagy **Excelből** jön.
-- A termékek az Excel **második munkalapjáról** jönnek (cikkszám, cikknév, kép link, gomb link…).
+- Ami partnerenként más (e-mail, név, területi képviselő és a fotója, elérhetőségei), az a **B2B partnertörzsből** jön (célcsoport, képviselő, megye, besorolás… szerint összeállított halmaz).
+- A termékek a webshop friss **cikktörzséből** jönnek (*Új termék*: keresés cikkszámra vagy névre). Excel-fájlból 1.4.44 óta nem lehet partnert vagy terméket betölteni.
 - Minden más, ami minden partnernél ugyanaz (tárgy, borító, levél, ajánlat szövegei, lábléc…), a **programban** adható meg.
 - Gépelés közben **élő előnézet** mutatja a levelet bármelyik partnerre, asztali és mobil nézetben.
 
@@ -30,14 +30,14 @@ Windowsos asztali program, amely egy partnerlistából **partnerenként legener�
 
 | Lépés | Mit csinálsz |
 |---|---|
-| **1. Adatok** | *Partnerhalmaz összeállítása…* a B2B partnertörzsből (lásd lent), vagy húzd be az Excelt az ablakba / *Excel kiválasztása…*. Nincs még Excel? *Minta Excel mentése* – kész, kitöltött példa. A program kiírja, melyik oszlopot minek ismerte fel, és jelzi a hibás sorokat. A partnerek egyenként ki-be kapcsolhatók; egy sorra kattintva az előnézet arra a partnerre vált. |
+| **1. Adatok** | *Partnerhalmaz összeállítása…* a B2B partnertörzsből (lásd lent). A program jelzi a hibás rekordokat; a partnerek egyenként ki-be kapcsolhatók; egy sorra kattintva az előnézet arra a partnerre vált. |
 | **2. Tartalom** | A közös szövegek, blokkonként (Alapadatok, Borító, Személyes levél, Ajánlat, Képviselő-blokk, Lábléc, Termék-linkek). A karakterszámláló a tervezői hosszkorlátokat figyeli. |
-| **3. Termékek** | Az Excelből betöltött termékek: ki-be kapcsolás, sorrend, szövegjavítás. *Új termék:* keresés a friss cikktörzsben cikkszámra vagy névre, a mezők kitöltésével (lásd lent). Az Excel-fájlt nem módosítja. |
-| **4. Ellenőrzés** | Hibák és figyelmeztetések „Ugrás” gombbal a hibás mezőhöz; *Képek ellenőrzése* – letölti és méri a képeket. |
+| **3. Termékek** | *Új termék:* keresés a friss cikktörzsben cikkszámra vagy névre, a mezők kitöltésével (lásd lent); ki-be kapcsolás, sorrend, szövegjavítás. |
+| **4. Ellenőrzés** | Hibák és figyelmeztetések „Ugrás” gombbal a hibás mezőhöz; *Levélméret ellenőrzése* – partnerenként méri a kész levelet (Gmail-levágás, lásd lent); *Képek ellenőrzése* – letölti és méri a képeket. |
 | **5. Generálás** | Sablon, kimeneti mappa, fájlnév-minta, EML-piszkozatok. Egy gomb, és kész. |
 | **6. Küldés** | Kiküldés Postmarkon: beállítások, kampánynév, mód (validálás → sandbox → belső teszt → éles), ellenőrzés, küldés, napló (lásd lent). |
 
-Minden beállítás automatikusan mentődik; a program a következő indításkor ugyanonnan folytatja (az utoljára használt Excelt is újraolvassa).
+Minden beállítás automatikusan mentődik; a program a következő indításkor ugyanonnan folytatja (a betöltött partnerhalmazt is visszaépíti). A munka **kampányként** is menthető, és később újranyitható vagy duplikálható (lásd lent).
 
 ---
 
@@ -60,9 +60,9 @@ Az *Adatok* lépés **B2B partnertörzs** kártyáján:
    Minden célcsoportnak van térképe: Magyarország (19 megye + Budapest), Szlovákia, Csehország, Ausztria, Németország, Románia, Spanyolország (tartományok; a Kanári-szigetek keretben), Szerbia (körzetek). A partnertörzs Megye-értékeit a program név szerint párosítja a térkép régióival – helyi, magyar, angol és német névalakkal is („Bratislavský kraj”, „Pozsony”, „Bratislava”; „Hargita” / „Harghita”; „Bécs” / „Wien”), az összetett értékeknél a legpontosabb részre („ANDALUCÍA - ALMERÍA” → Almería; a javított, csak tartományt tartalmazó „Almería” is működik), és egy név több régiót is jelölhet („Vajdaság”, „Cataluña”). Ami nem párosítható (pl. „Külföld”), vagy aminél nincs megye megadva, a térkép alatt „Nincs a térképen” felsorolásban látszik, és a listában továbbra is választható.
    **Földgömb (B2B COM):** a nemzetközi célcsoportnál lassan forgó földgömb látszik a világ országaival. Egérrel forgatható, az országok fölött súgó mutatja a nevet és a partnerek számát. Ha kijelölsz egy országot (a földgömbön vagy a listában), a gömb odafordul, rázoomol, egy pillanatra megmutatja a nevével, majd visszaáll a teljes bolygóra. (Ha a Windowsban a mozgáscsökkentés be van kapcsolva, a gömb nem forog és nem animál.)
    A partnertörzs a böngészőben letöltött exportból (JSON) is betölthető: húzd be a fájlt az ablakba (a program megkérdezi, melyik célcsoporté), vagy a halmazválasztó **JSON-fájl…** gombja. Ugyanazok a szabályok érvényesek, mint a letöltésnél; régi fájlnál figyelmeztet (az azóta leiratkozottak újra aktívvá válnának).
-3. **Betöltés a hírlevélhez** – a halmaz partnerlistaként töltődik be, a program többi része (tartalom, termékek, ellenőrzés, előnézet, generálás) ugyanúgy működik, mint Excellel.
+3. **Betöltés a hírlevélhez** – a halmaz partnerlistaként töltődik be, a program többi része (tartalom, termékek, ellenőrzés, előnézet, generálás) ugyanúgy működik.
 
-**Mi kerül a levélbe:** ugyanazok a változók, mint az Excelből – a partnertörzs mezői így kerülnek a helyükre:
+**Mi kerül a levélbe:** a partnertörzs mezői így kerülnek a változók helyére:
 
 | Partnertörzs mező | Változó / levélrész |
 |---|---|
@@ -86,7 +86,7 @@ A **megszólítás** a *Tartalom › Megszólítás* mező szerint („Kedves {n
 
 **A leiratkozó linket a program soha nem nyitja meg** (egy megnyitás azonnal leiratkoztatná a partnert): az előnézetben helyettesítő link szerepel, a „Megnyitás” és a link-ellenőrzés tiltja, az áttekintő oldal figyelmeztet. A kész levelekben a valódi link van – ott se kattints rá.
 
-A partner **tokenje** (automatikus bejelentkezés) titkosan tárolódik, de a linkekbe még **nem** kerül: a webes oldal elkészülte és a link-szabályok (paraméternév, csak energofish.hu linkek, UTM-ek) véglegesítése után kapcsolható be.
+A partner **tokenje** (automatikus bejelentkezés) titkosan tárolódik. Az **Automatikus bejelentkezés a linkekben** kapcsoló (1.4.26 óta) bekapcsolva a saját domainre (energofish.hu és aldomainjei) mutató termék- és ajánlatlinkek végére, az UTM-paraméterek után odateszi a `&v=<token>` paramétert, így a partner a levélből bejelentkezve érkezik a webshopba. Más domainre mutató linkbe a token nem kerül. Az előnézetben és a teszt küldési módokban helyettesítő token áll, a valódi csak az éles levélbe kerül.
 
 ## Küldés Postmarkon (1.4)
 
@@ -117,7 +117,7 @@ A tokenek a beállítások mappájában, **titkosítva** tárolódnak (`postmark
 
 Teszt módokban (1–3) a levelekben a partner **valódi leiratkozó linkje helyett egy ártalmatlan helyettesítő link** áll (a fejlécben is), így egy tesztelő kattintása nem iratkoztathat le senkit. A program a leiratkozó linkeket soha nem hívja meg.
 
-**Ellenőrzés** (semmit nem küld): B2B halmaznál frissíti a partnertörzset; lekéri a stream beállítását (`UnsubscribeHandlingType`) és a letiltott címeket (`suppressions/dump`); összeállítja a leveleket, és összesíti a címzetteket, a kimaradókat (okkal) és a kötegek számát. Kimarad: a hibás vagy hiányzó cím, az ismétlődő cím, a Postmarkban letiltott cím (végleges visszapattanás, spamjelzés, Postmarkos leiratkozás), az Excel *Leiratkozott* oszlopában jelölt partner (igen / x / 1), az importált leiratkozott-listán szereplő cím, illetve ahol nincs érvényes leiratkozó link. Figyelmeztet a 100 KB-nál nagyobb levelekre (a Gmail levágja) és a képviselő nélküli partnerekre; letölti a képeket is (élesen az elérhetetlen kép megállítja a küldést).
+**Ellenőrzés** (semmit nem küld): B2B halmaznál frissíti a partnertörzset; lekéri a stream beállítását (`UnsubscribeHandlingType`) és a letiltott címeket (`suppressions/dump`); összeállítja a leveleket, és összesíti a címzetteket, a kimaradókat (okkal) és a kötegek számát. Kimarad: a hibás vagy hiányzó cím, az ismétlődő cím, a Postmarkban letiltott cím (végleges visszapattanás, spamjelzés, Postmarkos leiratkozás), az importált leiratkozott-listán szereplő cím, illetve ahol nincs érvényes leiratkozó link. Figyelmeztet a 100 KB-nál nagyobb levelekre (a Gmail levágja) és a képviselő nélküli partnerekre; letölti a képeket is (élesen az elérhetetlen kép megállítja a küldést).
 
 - **„Custom” stream:** minden levél `List-Unsubscribe: <a partner saját leiratkozó linkje>` fejlécet kap (ugyanaz a link, mint a láthatóban) és – ha be van kapcsolva – `List-Unsubscribe-Post` fejlécet.
 - **„Postmark” stream** (a fiók jóváhagyásáig): saját fejléc nincs (a Postmark a sajátját teszi be és egy saját leiratkozó linket is a levél aljára) – ez teszt módokban figyelmeztetés, élesen tiltott.
@@ -126,7 +126,7 @@ Teszt módokban (1–3) a levelekben a partner **valódi leiratkozó linkje hely
 
 **Napló és folytatás:** kampányonként és módonként egy CSV a kimeneti mappában: `postmark-naplo\<kampány>_<mód>.csv` (UTF-8 BOM, Excelben megnyitható; oszlopok: `partner_id, email, rep_email, MessageID, ErrorCode, Message, mode, timestamp`). Ez az igazság forrása: ugyanazzal a kampánynévvel újraindítva a már sikeresen elküldött partnerek kimaradnak, így egy összeomlás, megszakítás vagy ismételt indítás sem küld duplán. Teszt módok naplója törölhető (*Teszt-napló törlése*), az élesé nem.
 
-**Visszajelzések frissítése:** lekéri a Postmark letiltott címeit, és CSV-be menti (`postmark-visszajelzesek_<dátum>.csv` a kimeneti mappában) a betöltött partnerek adataival – az Excel / partnertörzs frissítéséhez. **Leiratkozottak importálása:** bármilyen CSV vagy szövegfájl, amiben e-mail címek vannak; ezek a címek ezután soha nem kapnak levelet.
+**Visszajelzések frissítése:** lekéri a Postmark letiltott címeit, és CSV-be menti (`postmark-visszajelzesek_<dátum>.csv` a kimeneti mappában) a betöltött partnerek adataival – a partnertörzs frissítéséhez. **Leiratkozottak importálása:** bármilyen CSV vagy szövegfájl, amiben e-mail címek vannak; ezek a címek ezután soha nem kapnak levelet.
 
 **A Postmark fiók teszt módjában** (jóváhagyásig) összesen legfeljebb 100 levél küldhető, és csak `@energofish.hu` címekre – ilyenkor a *Belső teszt* használható, az éles küldés a Postmark jóváhagyása és a „Manage unsubscribes on your own” (Custom) beállítás után.
 
@@ -148,52 +148,33 @@ Feltöltésre kerül a beépített képtár (a sablonok alapértelmezett képei)
 
 ## Beállítások (⚙ a jobb felső sarokban)
 
-- **Import Excel** – ha Excelből dolgozol, a program **csak a beállított nevű fájlt** olvassa be (alapból `Energofish_partner_hirlevel_minta.xlsx`): induláskor a megadott mappából (alapból a program mappája; korábbi változatról frissítve az eddig használt Excel mappája), behúzva vagy tallózva pedig bárhonnan, de csak ezzel a névvel. Más nevű Excelt a program nem tölt be, hanem megmondja, mi a várt név; partner nélküli (rossz) Excelt sem tölt be, a korábbi lista marad. A név és a mappa itt bármikor átírható; az *Adatok* lépésben a **Betöltés** gomb a beállított fájlt tölti be.
 - **Cikktörzs (termékfeed)** – a termékkereső forrása (üresen az Energofish nagyker feed).
 - **B2B partnertörzs-források** – a célcsoportok tokenes linkjei (titkosítva tárolva, lásd fent).
-- **Átvitel másik gépre** – minden beállítás egy jelszóval titkosított fájlba (`.efbeall`), és onnan egy lépésben egy másik gépre (pl. a területi képviselőére). **Exportálás fájlba…**: jelszó (legalább 8 karakter, kétszer) → mentés. **Importálás fájlból…**: fájl + jelszó → a program megmutatja, mi van benne → **Átvétel**. Benne van: a beállítások és a hírlevél tartalma (termékek, sablonválasztás, cikktörzs-címek, partnerhalmazok), a Postmark-beállítások és -tokenek, az FTP-beállítások és -jelszó, a partnertörzs-források (tokenes linkek), a hozzáadott sablonok, a saját képek (képviselőfotók) és a helyi leiratkozólista. Nincs benne: a letöltött partnertörzs (a forrásokból újra letöltődik), a cikktörzs-gyorsítótár, a naplók és az időzített küldés (különben két gép küldené ki). Titkosítás: PBKDF2-HMAC-SHA256 (600 000 kör) + AES-256-GCM; jelszó nélkül olvashatatlan, a módosítást észleli. A célgépen a titkos adatok újra a gép saját (Windows DPAPI) titkosításával kerülnek mentésre; a gépen nem létező mappák (kimenet, import Excel, saját képek) alapértékre állnak; a hozzáadott sablonok, saját képek és partnerforrások összefésülődnek, a leiratkozók listája csak bővül; a célgép korábbi beállításairól mentés készül (`mentes-atvitel-…` mappa). **A fájlt és a jelszót külön úton add át.**
-- **Visszaállítás alapállapotba** – minden beállítás az első indításkori értékre áll (közös tartalom, mintatermékek, sablon, kimeneti mappa, import Excel, cikktörzs címe; kérésre a partnertörzs-források és a mentett partnerhalmazok is). A régi beállításokról másolat készül (`beallitasok-mentes-….json`); a hozzáadott sablonok, a letöltött partnertörzs és a cikktörzs megmaradnak. A jobb felső **⋮** menüből is elérhető – akkor is, ha a felület hibás adat miatt nem töltődik be (ilyenkor a program helyreállító panelt mutat). Végső esetben: `EnergofishHirlevel.exe -alaphelyzet`.
+- **Átvitel másik gépre** – minden beállítás egy jelszóval titkosított fájlba (`.efbeall`), és onnan egy lépésben egy másik gépre (pl. a területi képviselőére). **Exportálás fájlba…**: jelszó (legalább 8 karakter, kétszer) → mentés. **Importálás fájlból…**: fájl + jelszó → a program megmutatja, mi van benne → **Átvétel**. Benne van: a beállítások és a hírlevél tartalma (termékek, sablonválasztás, cikktörzs-címek, partnerhalmazok), a Postmark-beállítások és -tokenek, az FTP-beállítások és -jelszó, a partnertörzs-források (tokenes linkek), a hozzáadott sablonok, a saját képek (képviselőfotók) és a helyi leiratkozólista. Nincs benne: a letöltött partnertörzs (a forrásokból újra letöltődik), a cikktörzs-gyorsítótár, a naplók és az időzített küldés (különben két gép küldené ki). Titkosítás: PBKDF2-HMAC-SHA256 (600 000 kör) + AES-256-GCM; jelszó nélkül olvashatatlan, a módosítást észleli. A célgépen a titkos adatok újra a gép saját (Windows DPAPI) titkosításával kerülnek mentésre; a gépen nem létező mappák (kimenet, saját képek) alapértékre állnak; a hozzáadott sablonok, saját képek és partnerforrások összefésülődnek, a leiratkozók listája csak bővül; a célgép korábbi beállításairól mentés készül (`mentes-atvitel-…` mappa). **A fájlt és a jelszót külön úton add át.**
+- **Visszaállítás alapállapotba** – minden beállítás az első indításkori értékre áll (közös tartalom, mintatermékek, sablon, kimeneti mappa, cikktörzs címe; kérésre a partnertörzs-források és a mentett partnerhalmazok is). A régi beállításokról másolat készül (`beallitasok-mentes-….json`); a hozzáadott sablonok, a letöltött partnertörzs és a cikktörzs megmaradnak. A jobb felső **⋮** menüből is elérhető – akkor is, ha a felület hibás adat miatt nem töltődik be (ilyenkor a program helyreállító panelt mutat). Végső esetben: `EnergofishHirlevel.exe -alaphelyzet`.
 - **Alaphelyzet** – a betöltött **termékek** és/vagy **partnerek** törlése a hírlevélből (a források, a beállítások és a közös tartalom megmaradnak). A *Termékek* lépésben az **Összes törlése** gomb is ezt teszi a termékekkel; a törölt terméklistát a program újraindításkor sem tölti vissza.
 
-## Az Excel felépítése
+## Kampányok (1.4.44)
 
-Tetszőleges oszlopsorrend, a program a **fejléc szövegéből** ismeri fel az oszlopokat (kis-/nagybetű és ékezet nem számít, pl. „E-mail cím”, „Partner e-mail” egyaránt jó).
+A fejléc **Kampány** gombja (a ⚙ mellett) a hírlevél munkaállapotát kezeli; a gombon az épp megnyitott kampány neve látszik.
 
-### 1. munkalap – Partnerek (soronként egy címzett)
+- **Mentés új kampányként…** – a mostani munka néven elmentődik: a közös tartalom, a termékek, a sablon, a partnerhalmaz (a feltételeivel: célcsoport és szűrők) és a küldés kampányneve. Partneradat és token nem kerül bele.
+- **Mentés** – a megnyitott kampányt felülírja a mostani állapottal.
+- **Megnyitás** – a kampány lesz a mostani munka; a partnerhalmaz a gépen lévő partnertörzsből épül újra (generálás és küldés előtt a program úgyis frissít).
+- **Duplikálás** – a kampány másolata új néven (pl. a következő havi hírlevél alapja); a mostani munkát nem érinti.
+- **Átnevezés**, **Törlés** – a mentett kampányok listáján. A törlés a már legenerált vagy elküldött leveleket nem érinti.
 
-| Oszlop | Kötelező | Mire kell |
-|---|:-:|---|
-| Partner e-mail | ✔ | A címzett. Több cím is lehet pontosvesszővel elválasztva (`bolt@x.hu; tulaj@x.hu`). Hibás/hiányzó cím esetén a sor kimarad. |
-| Partner neve | ✔ | Megszólítás: „Kedves {nev}!”. Üresen „Kedves Partnerünk!” lesz. |
-| Területi képviselő | ✔ | A képviselő neve; ebből készül a monogram, ha nincs fotó. |
-| Képviselő kép link | | https:// kép, négyzetes (min. 128×128). Üresen monogram jelenik meg. |
-| Képviselő telefon | | Pl. `+36 30 123 4567` vagy `06301234567`. Üresen a telefongomb elmarad. |
-| Képviselő e-mail | | A képviselő e-mail gombja. Üresen a gomb elmarad. |
-| Képviselő területe | | A név alatt, pl. „Pest és Nógrád megye”. |
-| Cégnév | | Fájlnévben, küldési listában, `{ceg}` változóként. |
+A kampányok a `%APPDATA%\EnergofishHirlevel\kampanyok\` mappában vannak, kampányonként egy JSON-fájlban.
 
-**Extra lehetőségek**
+## Levélméret és Gmail-levágás (1.4.44)
 
-- **Bármilyen további oszlop** változóként használható a szövegekben: a „Partnerkód” oszlop értéke a `{partnerkod}` helyére kerül.
-- **Partnerenkénti felülírás:** ha egy oszlop fejléce sablonkulcs (pl. `note.body`, `cover.headline`, `offer.more.url`), az adott partnernél az ott megadott érték lép a közös szöveg helyére (üres cella = közös szöveg).
+A Gmail a kb. 100 KB-nál nagyobb levelet levágja („Az üzenet le van vágva”): a levél alja, a lábléc és a leiratkozó link sem látszik. Az *Ellenőrzés* lépés **Levélméret ellenőrzése** gombja a kijelölt partnerek kész levelét (a kampány UTM-paramétereivel együtt) lemérni, és listázza a határ fölötti és a határhoz közeli (90–100 KB) leveleket, előnézet-ugrással. A generálás és a küldés előtti ellenőrzés is figyelmeztet, a partnerek nevével. A képek nem számítanak bele, csak a levél szövege és felépítése: a méret a sok szövegtől és terméktől nő.
 
-### 2. munkalap – Termékek (felülről lefelé ebben a sorrendben kerülnek a levélbe)
+## Termékek
 
-| Oszlop | Kötelező | Megjegyzés |
-|---|:-:|---|
-| Cikkszám | ✔ | |
-| Cikknév | ✔ | max. kb. 26 karakter (2 sor) |
-| Cikk kép link | | fehér hátterű, legalább 260 px-es JPG/PNG (a levélben középre igazítva, kb. 130 px-en látszik; a WEBP-t az Outlook nem jeleníti meg). Üresen: `https://images.energofish.hu/thumbimage/<cikkszám>.JPG` |
-| Gomb link | | hová mutasson a gomb és a kép. Üresen: `https://b2b.energofish.hu/termek/<cikkszám>` |
-| Rövid leírás | | max. kb. 30 karakter |
-| Ár | | számként megadva „3 090 Ft” alakra formázódik |
-| Akció | | max. kb. 18 karakter, üres is lehet |
-| Aktív | | opcionális: „nem” értéknél a termék nem kerül a levélbe |
+A termékek a webshop cikktörzséből kerülnek a hírlevélbe, felülről lefelé a *Termékek* lépés sorrendjében. A rács asztali nézetben 3 oszlopos, ezért **3, 6 vagy 9 termék** mutat a legjobban. Termékképnek fehér hátterű, legalább 260 px-es JPG/PNG a jó (a WEBP-t az Outlook nem jeleníti meg).
 
-A rács asztali nézetben 3 oszlopos (480 px alatti mobilon 2), ezért **3, 6 vagy 9 termék** mutat a legjobban; 1–12 termék bármikor működik.
-Linkeknél a cellához rendelt hivatkozás (Ctrl+K) és a `HYPERLINK()` képlet is működik.
-
-### Termék a cikktörzsből (1.2)
+### Új termék a cikktörzsből (1.2)
 
 A *Termékek* lépés **Új termék** gombja a webshop friss cikktörzsében keres
 (`https://energofish.hu/listak/feeds/wholesale/termekadatok_hu.xml`, kb. 12 400 cikk):
@@ -203,7 +184,7 @@ A *Termékek* lépés **Új termék** gombja a webshop friss cikktörzsében ker
 - **Kitöltött mezők:** cikkszám, cikknév, rövid leírás (a paraméterekből, pl. „12 cm · Red · Crab”, 30 karakterig), ár, akció („−23%, kifutó”), kép és gomb link. A beszúrás után **minden mező szabadon átírható**.
 - **Beállítások az ablakban** (megjegyzi őket): ár – *kisker bruttó* (alap) / *nagyker nettó „+ áfa”* / üresen; előnyben részesített kép – *cikkkép* / nagy / kis / bélyegkép; gomb link – a *webshop termékoldala* vagy a *Haladó beállítások* mintája.
 - **Képméret-váltó:** a termékkártyán a cikk összes kitöltött képe (bélyeg-, cikk-, kis, nagy és galériaképek) kis előnézettel és pixelmérettel látszik; egy kattintással cserélhető. Ha az előnyben részesített méret üres, a program a következő kitöltöttet választja. (A *cikkkép* és a *nagy kép* a változat saját képe, a többi a főtermék közös képe.)
-- **Excelből jött vagy kézzel felvett termékeknél** is működik: ha a cikkszám szerepel a cikktörzsben, megjelenik a képváltó és a *Kitöltés a cikktörzsből* gomb (az üres mezőket tölti ki).
+- **Korábban felvett termékeknél** is működik: ha a cikkszám szerepel a cikktörzsben, megjelenik a képváltó és a *Kitöltés a cikktörzsből* gomb (az üres mezőket tölti ki).
 
 A cikktörzs a gépre mentődik (`%APPDATA%\EnergofishHirlevel\cikktorzs\`, tömörítve): induláskor onnan azonnal kereshető, az ablak megnyitásakor pedig a program a szerverről csak akkor tölti le újra, ha ott változott. Ha a szerver épp nem érhető el, a legutóbb letöltött változatból keres. A cím az ablak alján (*Cikktörzs címe*) módosítható.
 
@@ -222,7 +203,7 @@ A közös szövegekben (tárgy, megszólítás, levél, linkek…) használható
 | `{kepviselo_email}`, `{kepviselo_telefon}`, `{terulet}` | a képviselő elérhetőségei |
 | `{termekszam}` | a levélben szereplő termékek száma (pl. „{termekszam} termék”) |
 | `{assets}` | a képtár (assets) webcíme |
-| `{bármely-oszlop}` | az Excel bármely további oszlopa (fejléc ékezet és szóköz nélkül) |
+| `{mezőnév}` | a partnertörzs további mezői (lásd a B2B partnertörzs fejezetét) |
 
 Linkekben az értékek automatikusan URL-kódolódnak, pl. a kérdés válaszlinkje: `https://energofish.hu/kerdes/2026-10?valasz=feeder&partner={email}`.
 
@@ -285,6 +266,8 @@ A program ellenőrzi a sablont: ismeretlen `{{mezőt}}` használó fájlt nem ve
 ## Változások
 
 A verziószám a kiadás száma (`v1.4.<build>`): ugyanez látszik a programban, a kiadás címében és a Windows-fájltulajdonságokban. (A régebbi, 1.4.1–1.4.15 belső számokat ez a lista már a kiadás számával mutatja.)
+
+**1.4.44** – **Kampányok:** a fejléc Kampány gombjával a mostani munka (közös tartalom, termékek, sablon, partnerhalmaz a feltételeivel, a küldés kampányneve) néven menthető, később újranyitható, duplikálható, átnevezhető és törölhető. **Levélméret (Gmail-levágás):** az Ellenőrzés lépésben partnerenként lemérhető a kész levél mérete; a 100 KB fölötti (a Gmail által levágott) és a határhoz közeli levelek listája előnézet-ugrással; a generálás és a küldés előtti ellenőrzés is figyelmeztet, a partnerek nevével. **Az Excel-bemenet kikerült:** a partnerek csak a B2B partnertörzsből, a termékek a cikktörzsből („Új termék”) jönnek; megszűnt az Excel betöltése, a minta Excel, az Import Excel beállítás és a parancssori `-batch -excel` mód. A kiadás mostantól helyben készül (`release.ps1`), és a forráskód zip-ben is mellékelve van.
 
 **1.4.43** – Képviselőfotók PNG-ben: a fotó alapból `<képtár webcíme>/<monogram kisbetűvel>.png` (pl. GÁL → `gal.png`), mert a PNG-t minden levelező, az asztali Outlook is megjeleníti; a programból feltöltött fotó is PNG-ként mentődik. (A korábban feltöltött fotók PNG párja már megvan, azok továbbra is működnek.) A Képviselő-fotók ablakban képviselőnként **Képtár…** gomb: a képtár (assets mappa) bármelyik képe választható fotónak – azonnal és véglegesen megjegyezve ezen a gépen (a beállításokban; az *Átvitel másik gépre* fájlba is bekerül), amíg az **Alapértelmezett** gombbal vissza nem állítod.
 
@@ -369,11 +352,8 @@ A verziószám a kiadás száma (`v1.4.<build>`): ugyanez látszik a programban,
 | „bizonytalan” levelek a küldési naplóban | A kapcsolat a küldés közben szakadt meg; a program ezeket nem küldi újra. Nézd meg a Postmark *Activity* oldalán, hogy kimentek-e. |
 | „Nem sikerült létrehozni az adatkönyvtárat” (Microsoft Edge), értelmetlen nevű mappák a program mellett, csak rendszergazdaként indul | A korábbi változatok hibája volt (a WebView2 adatmappa útvonala sérülhetett). Töltsd le a legfrissebb kiadást, a program mellett keletkezett furcsa nevű mappákat pedig nyugodtan töröld. Rendszergazdai jog nem kell. Ha mégis előjönne, a `naplo.txt` „WebView2 … betöltő … adatmappa” sora segít a hiba azonosításában. |
 | Böngészőben nyílik meg ablak helyett | Hiányzik a WebView2: [telepíthető a Microsofttól](https://developer.microsoft.com/microsoft-edge/webview2/), de böngészőben is minden működik. Kilépés: jobb felső menü → *Kilépés a programból*. |
-| Az Excel módosítása nem látszik | Mentsd a fájlt Excelben, majd *Újratöltés*. |
-| „A régi .xls formátum nem támogatott” | Excelben *Mentés másként → Excel-munkafüzet (.xlsx)*. |
 | A termékképek nem látszanak | Az *Ellenőrzés → Képek ellenőrzése* megmutatja, melyik link rossz. |
-| Üres, „lefagyott” felület egy nagy Excel (pl. teljes cikklista) megnyitása után | Az 1.3.14-től a program 50-nél több soros terméklistát nem vesz át (figyelmeztet), legfeljebb 20 000 partnert olvas be, egy levélbe legfeljebb 48 termék kerülhet, és a felület a nagy listákat is gyorsan megjeleníti. Ha a régi változat már elmentette a hibás állapotot: *Termékek › Összes törlése*, vagy *⋮ › Visszaállítás alapállapotba…*. |
-| Üres, szétesett felület (pl. rossz Excel megnyitása után) | Jobb felső **⋮** menü → *Visszaállítás alapállapotba…*, vagy a megjelenő helyreállító panel gombjai. Ha a program el sem indul: `EnergofishHirlevel.exe -alaphelyzet` (a régi beállítások másolatként megmaradnak). |
+| Üres, szétesett felület (pl. hibás betöltött adat után) | Jobb felső **⋮** menü → *Visszaállítás alapállapotba…*, vagy a megjelenő helyreállító panel gombjai. Ha a program el sem indul: `EnergofishHirlevel.exe -alaphelyzet` (a régi beállítások másolatként megmaradnak). |
 | „Gyanúsan kevés partner” a partnertörzs frissítésekor | Az export a jelenlegi aktívak 80%-ánál kevesebbet adott, ezért a program nem inaktivált senkit. Ha tényleg ennyien maradtak, a figyelmeztetésben kényszeríthető. |
 | „A szerver válasza HTTP 403” a partnertörzsnél | A célcsoport tokenje érvénytelen vagy lejárt: *Források…* → új token. |
 | „A cikktörzs nem érhető el” | Internetkapcsolat vagy tűzfal/proxy; a hibaüzenet megmondja az okát. Ha korábban már letöltődött, a mentett változatból lehet keresni; terméket kézzel is fel lehet venni. |
@@ -384,11 +364,7 @@ Beállítások és napló: `%APPDATA%\EnergofishHirlevel\` (`beallitasok.json`, 
 
 ## Parancssor (haladóknak)
 
-```
-EnergofishHirlevel.exe -batch -excel partnerek.xlsx -sablon v1 -kimenet D:\Hirlevel [-tartalom tartalom.json] [-eml] [-felado "Energofish <hirlevel@energofish.hu>"]
-```
-
-Felület nélkül generál (pl. ütemezett feladatból); a közös tartalom a mentett beállításokból vagy a `-tartalom` JSON-ból jön, az eredmény a naplóba kerül. `-bongeszo`: saját ablak helyett böngészőben nyílik meg. `-feedteszt [-feed <cím>]`: letölti és feldolgozza a cikktörzset, statisztikát és mintákat ír (a CI is ezzel ellenőrzi az élő feedet). `-partnerteszt B2B_HU`: a partnertörzs élő exportjának ellenőrzése (a token csak a `WEBGALAMB_TOKEN_B2B_HU` környezeti változóból jöhet; a kimenetben csak darabszámok vannak). A CI is lefuttatja, ha a repóban be van állítva a `WEBGALAMB_TOKEN_B2B_HU` titok (*Settings › Secrets and variables › Actions*).
+`-bongeszo`: saját ablak helyett böngészőben nyílik meg. `-feedteszt [-feed <cím>]`: letölti és feldolgozza a cikktörzset, statisztikát és mintákat ír (a CI is ezzel ellenőrzi az élő feedet). `-partnerteszt B2B_HU`: a partnertörzs élő exportjának ellenőrzése (a token csak a `WEBGALAMB_TOKEN_B2B_HU` környezeti változóból jöhet; a kimenetben csak darabszámok vannak). A helyi kiadó szkript (`release.ps1`) is lefuttatja, ha a `WEBGALAMB_TOKEN_B2B_HU` környezeti változó be van állítva. (A korábbi `-batch -excel …` mód 1.4.44-ben kikerült.)
 
 ---
 
@@ -397,7 +373,8 @@ Felület nélkül generál (pl. ütemezett feladatból); a közös tartalom a me
 Go 1.25+, külső futtatókörnyezet nélkül; a felület beágyazott HTML/CSS/JS (Open Sans betűkészlettel), Windowson WebView2 ablakban.
 
 ```
-./build.sh 1.3.0        # tesztek + dist/EnergofishHirlevel.exe (Linuxról is fordítható)
+./build.sh 1.4.44       # tesztek + dist/EnergofishHirlevel.exe (Linuxról is fordítható)
+./release.ps1 -NoPublish  # helyi kiadás próbája: tesztek, exe, öntesztek (közzététel nélkül)
 go test ./...           # egység- és API-tesztek
 go run . -bongeszo      # fejlesztői futtatás böngészőben
 ```
@@ -406,10 +383,10 @@ go run . -bongeszo      # fejlesztői futtatás böngészőben
 |---|---|
 | `main.go`, `app.go` | indítás, helyi HTTP API (csak 127.0.0.1, tokennel védve) |
 | `platform_windows.go` | WebView2 ablak, natív fájlválasztók, DPI-kezelés |
-| `internal/hirlevel/` | sablonmotor és -átalakító, sablontár, Excel-olvasó, cikktörzs (feed) feldolgozó és keresés, B2B partnertörzs (szinkron, szűrés), validálás, generálás (HTML, EML, CSV) |
+| `internal/hirlevel/` | sablonmotor és -átalakító, sablontár, cikktörzs (feed) feldolgozó és keresés, B2B partnertörzs (szinkron, szűrés), validálás, generálás (HTML, EML, CSV) |
 | `web/` | a felület |
 | `sablonok/`, `assets/` | a tervező nyers (reszponzív) sablonjai és képeik; átalakítás betöltéskor |
-| `demo/`, `tools/minta_excel.py` | minta Excel és előállító szkriptje |
+| `demo/`, `tools/minta_excel.py` | az önteszt demóadatai (minta-partnerlista) és előállító szkriptje |
 | `web/terkepek.json`, `tools/terkepek.py` | a partnerválasztó országtérképei és a földgömb adatai, előállító szkriptjük (Natural Earth közkincs adatokból, mapshaperrel egyszerűsítve; a párosítás: `internal/hirlevel/maps.go`) |
 | `app_ftp.go`, `internal/hirlevel/ftpsync.go` | képtár feltöltése FTP-re: beállítások, kapcsolat (github.com/jlaffaye/ftp), a feltöltendő fájlok és a hiányzók feltöltése |
 | `web/vendor/` | d3-geo és d3-array (ISC-licenc, `LICENSE-d3.txt`) a földgömb vetítéséhez |

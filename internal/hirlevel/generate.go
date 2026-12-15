@@ -174,6 +174,8 @@ func Generate(assets fs.FS, tpl *Template, c Content, products []Product, partne
 		subject, repName string
 	}
 	var rows []row
+	var bigNames []string
+	maxSize := 0
 	used := map[string]bool{}
 	total := len(list)
 	for seq, idx := range list {
@@ -200,6 +202,12 @@ func Generate(assets fs.FS, tpl *Template, c Content, products []Product, partne
 			name = fmt.Sprintf("%s_%d", FileBaseName(opt.FilePattern, p, seq+1, total), n)
 		}
 		used[strings.ToLower(name)] = true
+		if len(html) > GmailClipBytes {
+			bigNames = append(bigNames, firstNonEmpty(p.Name, p.Company, p.Email))
+		}
+		if len(html) > maxSize {
+			maxSize = len(html)
+		}
 		r := row{seq: seq + 1, p: p, htmlRel: "html/" + name + ".html", subject: d.Values["meta.subject"], repName: p.RepName}
 		if err := os.WriteFile(filepath.Join(htmlDir, name+".html"), []byte(html), 0o644); err != nil {
 			return nil, fmt.Errorf("írási hiba: %w", err)
@@ -216,6 +224,11 @@ func Generate(assets fs.FS, tpl *Template, c Content, products []Product, partne
 		}
 		rows = append(rows, r)
 		res.Generated++
+	}
+
+	if len(bigNames) > 0 {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("%d levél nagyobb %d KB-nál (legnagyobb: %d KB; %s) – a Gmail ezeket levágja („Az üzenet le van vágva”), és a lábléc a leiratkozó linkkel nem látszik. Rövidíts a szövegen vagy vegyél ki termékeket.",
+			len(bigNames), GmailClipBytes/1024, SizeKB(maxSize), clipExamples(bigNames, 3)))
 	}
 
 	// küldési lista (Excel-barát: UTF-8 BOM, pontosvessző)

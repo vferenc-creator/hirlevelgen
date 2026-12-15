@@ -6,7 +6,7 @@
 
 .DESCRIPTION
   Lépések: git-állapot ellenőrzése → verziószám beírása (main.go, build.sh, winres/winres.json) →
-  go vet + go test → Windows-erőforrás (go-winres) → exe fordítása (dist\) → öntesztek (önteszt, batch,
+  go vet + go test → Windows-erőforrás (go-winres) → exe fordítása (dist\) → öntesztek (önteszt,
   élő cikktörzsek, ablak-teszt ékezetes mappából) → [közzététel] verzió-commit, szivárgás-ellenőrzés,
   push (main + címke), forráskód-zip (git archive), gh release create → elindult Actions-futások leállítása.
 
@@ -141,7 +141,6 @@ try {
     $env:GOOS = 'windows'; $env:GOARCH = 'amd64'; $env:CGO_ENABLED = '0'
     Invoke-Checked $Go @('build', '-trimpath', '-ldflags', "-s -w -H windowsgui -X main.version=$Version", '-o', $exe, '.')
     foreach ($k in 'GOOS', 'GOARCH', 'CGO_ENABLED') { Restore-EnvVar $k }
-    Copy-Item -Force (Join-Path $root 'demo\Energofish_partner_hirlevel_minta.xlsx') $dist
     $vi = (Get-Item $exe).VersionInfo
     $pv = '{0}.{1}.{2}' -f $vi.ProductMajorPart, $vi.ProductMinorPart, $vi.ProductBuildPart
     $fv = '{0}.{1}.{2}' -f $vi.FileMajorPart, $vi.FileMinorPart, $vi.FileBuildPart
@@ -163,13 +162,6 @@ try {
     Show-Step 'Önteszt (minden beépített sablon, 21 partner, EML)'
     $rc = Invoke-App 'önteszt' @('-onteszt') (Join-Path $work 'cfg-onteszt')
     if ($rc -ne 0) { throw "önteszt hiba: $rc" }
-
-    Show-Step 'Batch generálás a minta Excelből'
-    $out = Join-Path $work 'kimenet'
-    $rc = Invoke-App 'batch' @('-batch', '-excel', (Join-Path $dist 'Energofish_partner_hirlevel_minta.xlsx'),
-        '-sablon', 'v1', '-kimenet', $out, '-eml') (Join-Path $work 'cfg-batch')
-    if ($rc -ne 0) { throw "batch hiba: $rc" }
-    Write-Host "   $((Get-ChildItem -Recurse -File $out).Count) fájl készült"
 
     if (-not $SkipLiveFeed) {
         Show-Step 'Élő cikktörzsek (energofish.hu) – hiba esetén csak figyelmeztet'
@@ -247,17 +239,17 @@ try {
         'Javítások és belső változások.'
     }
     $notes = @"
-Letöltés: **EnergofishHirlevel.exe** (telepítés nélkül, dupla kattintással indul) és a minta Excel. A forráskód zip-ben is mellékelve.
+Letöltés: **EnergofishHirlevel.exe** (telepítés nélkül, dupla kattintással indul). A forráskód zip-ben is mellékelve.
 
 **Változások ($Version):** $changes
 
-Helyben fordítva és tesztelve (egységtesztek, önteszt, batch generálás, élő cikktörzsek, WebView2 ablak-teszt).
+Helyben fordítva és tesztelve (egységtesztek, önteszt, élő cikktörzsek, WebView2 ablak-teszt).
 Commit: $sha
 "@
     $notesFile = Join-Path $work 'kiadasi-jegyzet.md'
     [IO.File]::WriteAllText($notesFile, $notes, $utf8)
     Invoke-Checked $Gh @('release', 'create', $tag, '--verify-tag', '--title', "Energofish Partnerhírlevél-generátor $Version",
-        '--notes-file', $notesFile, $exe, (Join-Path $dist 'Energofish_partner_hirlevel_minta.xlsx'), $zip)
+        '--notes-file', $notesFile, $exe, $zip)
 
     # nem kért Actions-futások leállítása (a workflow csak kézzel indul, ez csak biztonsági háló)
     Start-Sleep -Seconds 8

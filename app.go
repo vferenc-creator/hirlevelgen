@@ -42,50 +42,50 @@ type ClientState struct {
 
 // Saved a lemezre mentett beállítások.
 type Saved struct {
-	Version   int            `json:"version"`
-	State     ClientState    `json:"state"`
-	ExcelPath string         `json:"excelPath"`
-	ExcelMod  time.Time      `json:"excelMod"`
-	B2B       B2BSettings    `json:"b2b"`
-	Import    ImportSettings `json:"import"`
+	Version int         `json:"version"`
+	State   ClientState `json:"state"`
+	B2B     B2BSettings `json:"b2b"`
+	// az épp megnyitott (mentett) kampány
+	Campaign     string `json:"campaign,omitempty"`
+	CampaignName string `json:"campaignName,omitempty"`
 }
 
 const savedVersion = 1
 
 // App a program állapota.
 type App struct {
-	mu         sync.Mutex
-	token      string
-	lib        *h.Library
-	feed       *h.FeedStore
-	b2b        *h.B2BStore
-	b2bSet     B2BSettings
-	imp        ImportSettings
-	notices    []map[string]string // egyszeri üzenetek a felületnek (pl. beolvasott forrásfájl)
-	configDir  string
-	defaults   h.Content
-	defProds   []h.Product
-	state      ClientState
-	excel      *h.ExcelData
-	excelIssue []h.Issue // Excel + partner megállapítások (Excel betöltéskor számolva)
-	configPath string
-	saveTimer  *time.Timer
-	assets     fs.FS
-	web        fs.FS
-	demoXLSX   []byte
-	mode       string // "webview" vagy "browser"
-	hwnd       uintptr
-	lastBeat   time.Time
-	smoke      bool // füstteszt: az első betöltés után kilép
-	inited     bool
-	quit       chan struct{}
-	feedDir    string                  // a cikktörzsek gyorsítótára (a magyar közvetlenül benne)
-	feeds      map[string]*h.FeedStore // országonkénti cikktörzs (a „hu” = a.feed)
-	feedMu     sync.Mutex
-	schedMu    sync.Mutex // az időzített küldés fájlja (idozites.json)
-	quitOnce   sync.Once
-	mapsOnce   sync.Once
-	sendJob    *sendJob // a Postmark-küldés (6. lépés)
+	mu           sync.Mutex
+	token        string
+	lib          *h.Library
+	feed         *h.FeedStore
+	b2b          *h.B2BStore
+	b2bSet       B2BSettings
+	notices      []map[string]string // egyszeri üzenetek a felületnek (pl. beolvasott forrásfájl)
+	configDir    string
+	defaults     h.Content
+	defProds     []h.Product
+	state        ClientState
+	excel        *h.ExcelData
+	excelIssue   []h.Issue // Excel + partner megállapítások (Excel betöltéskor számolva)
+	campaign     string    // az épp megnyitott kampány azonosítója (üres: nincs mentve)
+	campaignName string
+	configPath   string
+	saveTimer    *time.Timer
+	assets       fs.FS
+	web          fs.FS
+	mode         string // "webview" vagy "browser"
+	hwnd         uintptr
+	lastBeat     time.Time
+	smoke        bool // füstteszt: az első betöltés után kilép
+	inited       bool
+	quit         chan struct{}
+	feedDir      string                  // a cikktörzsek gyorsítótára (a magyar közvetlenül benne)
+	feeds        map[string]*h.FeedStore // országonkénti cikktörzs (a „hu” = a.feed)
+	feedMu       sync.Mutex
+	schedMu      sync.Mutex // az időzített küldés fájlja (idozites.json)
+	quitOnce     sync.Once
+	mapsOnce     sync.Once
+	sendJob      *sendJob // a Postmark-küldés (6. lépés)
 	// tesztekhez: a Postmark API címe és a várakozás
 	postmarkBase  string
 	postmarkSleep func(context.Context, time.Duration) error
@@ -109,12 +109,11 @@ func NewApp(configDir string) (*App, error) {
 		return nil, err
 	}
 	defs = defs.Normalize(defs)
-	demo, _ := fs.ReadFile(demoFS, "demo/Energofish_partner_hirlevel_minta.xlsx")
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	a := &App{
 		token: hex.EncodeToString(b), defaults: defs, defProds: defProds,
-		assets: mustSub(assetsFS, "assets"), web: mustSub(webFS, "web"), demoXLSX: demo,
+		assets: mustSub(assetsFS, "assets"), web: mustSub(webFS, "web"),
 		quit: make(chan struct{}), lastBeat: time.Now(),
 	}
 	libDir := ""
@@ -189,32 +188,14 @@ func (a *App) loadSaved() {
 		a.state.Output.FilePattern = h.DefaultFilePattern
 	}
 	a.state.Feed = s.State.Feed
+	if campaignIDRx.MatchString(s.Campaign) {
+		a.campaign, a.campaignName = s.Campaign, s.CampaignName
+	}
 	a.b2bSet = s.B2B
 	b2bLoaded := s.B2B.Loaded
-	a.imp = s.Import
-	// korábbi változatról: az eddig használt Excel mappája lesz az import mappa
-	if a.imp.ExcelDir == "" && filepath.IsAbs(s.ExcelPath) {
-		if st, err := os.Stat(filepath.Dir(s.ExcelPath)); err == nil && st.IsDir() {
-			a.imp.ExcelDir = filepath.Dir(s.ExcelPath)
-		}
-	}
-	// ha Excelből dolgoztunk: csak a beállított nevű és helyű Excel töltődik be újra; ha közben
-	// módosult (vagy más fájl), a termékeket is onnan vesszük
-	if s.ExcelPath != "" {
-		path := a.importPathLocked()
-		if st, err := os.Stat(path); err == nil {
-			changed := !strings.EqualFold(path, s.ExcelPath) || !st.ModTime().Equal(s.ExcelMod)
-			// (a törölt terméklistát nem töltjük újra: az a felhasználó döntése volt)
-			if err := a.loadExcelPath(path, changed); err != nil {
-				log.Printf("az Excel nem tölthető be újra: %v", err)
-			}
-		} else {
-			log.Printf("az import Excel nem található: %s", path)
-		}
-	}
 	// a B2B partnertörzsből betöltött halmaz a helyi adatbázisból épül újra (hálózat nélkül;
 	// küldés előtt a generálás úgyis frissít)
-	if a.excel == nil && b2bLoaded != nil {
+	if b2bLoaded != nil {
 		if err := a.loadB2BSet(b2bLoaded.Group, b2bLoaded.Filter, b2bLoaded.Name, nil); err != nil {
 			log.Printf("a partnerhalmaz nem állítható vissza: %v", h.MaskSecrets(err.Error()))
 		}
@@ -234,10 +215,7 @@ func (a *App) scheduleSave() {
 
 func (a *App) saveNow() {
 	a.mu.Lock()
-	s := Saved{Version: savedVersion, State: a.state, B2B: a.b2bSet, Import: a.imp}
-	if a.excel != nil {
-		s.ExcelPath, s.ExcelMod = a.excel.Path, a.excel.ModTime
-	}
+	s := Saved{Version: savedVersion, State: a.state, B2B: a.b2bSet, Campaign: a.campaign, CampaignName: a.campaignName}
 	data, err := json.MarshalIndent(s, "", "  ")
 	path := a.configPath
 	a.mu.Unlock()
@@ -271,23 +249,8 @@ func (a *App) partners() []h.Partner {
 	return a.excel.Partners
 }
 
-// loadExcelPath beolvassa az Excelt lemezről (a hívó NEM tartja a zárat).
-func (a *App) loadExcelPath(path string, takeProducts bool) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, os.ErrPermission) {
-			return fmt.Errorf("a fájl nem olvasható (zárolt?): %s", filepath.Base(path))
-		}
-		return fmt.Errorf("a fájl nem nyitható meg: %w", err)
-	}
-	st, _ := os.Stat(path)
-	var mod time.Time
-	if st != nil {
-		mod = st.ModTime()
-	}
-	return a.loadExcelData(data, path, mod, takeProducts)
-}
-
+// loadExcelData a beépített önteszt (-onteszt) demó-partnerlistájának betöltése. A felhasználó
+// Excelt nem tölthet be: a partnerek a B2B partnertörzsből, a termékek a cikktörzsből jönnek.
 func (a *App) loadExcelData(data []byte, path string, mod time.Time, takeProducts bool) error {
 	ex, err := h.ReadExcel(data, path, mod)
 	if err != nil {
@@ -342,24 +305,20 @@ func (a *App) routes() http.Handler {
 		"/api/init":                     a.apiInit,
 		"/api/state":                    a.apiState,
 		"/api/issues":                   a.apiIssues,
-		"/api/excel/browse":             a.apiExcelBrowse,
-		"/api/excel/load":               a.apiExcelLoad,
-		"/api/excel/upload":             a.apiExcelUpload,
-		"/api/excel/reload":             a.apiExcelReload,
-		"/api/excel/products":           a.apiExcelProducts,
-		"/api/excel/open":               a.apiExcelOpenExternal,
 		"/api/excel/close":              a.apiExcelClose,
-		"/api/excel/import":             a.apiExcelImport,
 		"/api/settings":                 a.apiSettings,
-		"/api/settings/save":            a.apiSettingsSave,
-		"/api/settings/folder":          a.apiSettingsFolder,
-		"/api/settings/open":            a.apiSettingsOpenFolder,
 		"/api/settings/reset":           a.apiSettingsReset,
 		"/api/transfer/export":          a.apiTransferExport,
 		"/api/transfer/inspect":         a.apiTransferInspect,
 		"/api/transfer/apply":           a.apiTransferApply,
-		"/api/demo/save":                a.apiDemoSave,
 		"/api/images/check":             a.apiImagesCheck,
+		"/api/mailsize":                 a.apiMailSize,
+		"/api/campaigns":                a.apiCampaigns,
+		"/api/campaigns/save":           a.apiCampaignSave,
+		"/api/campaigns/open":           a.apiCampaignOpen,
+		"/api/campaigns/duplicate":      a.apiCampaignDuplicate,
+		"/api/campaigns/rename":         a.apiCampaignRename,
+		"/api/campaigns/delete":         a.apiCampaignDelete,
 		"/api/output/browse":            a.apiOutputBrowse,
 		"/api/generate":                 a.apiGenerate,
 		"/api/open":                     a.apiOpen,
@@ -645,7 +604,7 @@ func (a *App) apiInit(w http.ResponseWriter, r *http.Request) (any, error) {
 		"feedCountries": h.FeedCountries,
 		"feedURL":       h.DefaultFeedURL,
 		"notices":       a.takeNoticesLocked(),
-		"import":        a.importInfoLocked(),
+		"campaign":      a.currentCampaignLocked(),
 	}, nil
 }
 
@@ -695,112 +654,7 @@ func (a *App) apiIssues(w http.ResponseWriter, r *http.Request) (any, error) {
 func (a *App) excelResponse() (any, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return map[string]any{"excel": a.excelViewLocked(), "products": a.state.Products, "issues": a.issuesLocked(), "import": a.importInfoLocked()}, nil
-}
-
-func (a *App) apiExcelBrowse(w http.ResponseWriter, r *http.Request) (any, error) {
-	dir := ""
-	a.mu.Lock()
-	if a.excel != nil && a.excel.Path != "" {
-		dir = filepath.Dir(a.excel.Path)
-	}
-	a.mu.Unlock()
-	path, err := a.pickFile("Partnerlista (Excel) kiválasztása", dir, []fileFilter{{"Excel munkafüzet", []string{"*.xlsx", "*.xlsm"}}})
-	if err != nil {
-		return nil, err
-	}
-	if path == "" {
-		return map[string]any{"cancelled": true}, nil
-	}
-	if err := a.checkImportName(path); err != nil {
-		return nil, err
-	}
-	a.mu.Lock()
-	a.imp.ExcelDir = filepath.Dir(path) // innen töltődik be legközelebb is
-	a.mu.Unlock()
-	if err := a.loadExcelPath(path, true); err != nil {
-		return nil, err
-	}
-	return a.excelResponse()
-}
-
-func (a *App) apiExcelLoad(w http.ResponseWriter, r *http.Request) (any, error) {
-	var req struct {
-		Path string `json:"path"`
-	}
-	if err := decode(r, &req); err != nil {
-		return nil, err
-	}
-	if err := a.checkImportName(req.Path); err != nil {
-		return nil, err
-	}
-	if err := a.loadExcelPath(req.Path, true); err != nil {
-		return nil, err
-	}
-	return a.excelResponse()
-}
-
-func (a *App) apiExcelUpload(w http.ResponseWriter, r *http.Request) (any, error) {
-	name := r.Header.Get("X-Filename")
-	if n, err := url.QueryUnescape(name); err == nil {
-		name = n
-	}
-	name = filepath.Base(name)
-	if name == "" {
-		name = "feltoltott.xlsx"
-	}
-	if err := a.checkImportName(name); err != nil {
-		return nil, err
-	}
-	data, err := io.ReadAll(io.LimitReader(r.Body, 64<<20))
-	if err != nil {
-		return nil, err
-	}
-	// ha a behúzott fájl mellett tudjuk az útvonalát (böngészőben nem), csak a nevét tároljuk
-	if err := a.loadExcelData(data, name, time.Now(), true); err != nil {
-		return nil, err
-	}
-	return a.excelResponse()
-}
-
-func (a *App) apiExcelReload(w http.ResponseWriter, r *http.Request) (any, error) {
-	a.mu.Lock()
-	path := ""
-	if a.excel != nil {
-		path = a.excel.Path
-	}
-	a.mu.Unlock()
-	if path == "" || !filepath.IsAbs(path) {
-		return nil, errors.New("nincs újratölthető Excel: a behúzott fájlt húzd be újra, vagy válaszd ki a Tallózás gombbal")
-	}
-	if err := a.loadExcelPath(path, true); err != nil {
-		return nil, err
-	}
-	return a.excelResponse()
-}
-
-func (a *App) apiExcelProducts(w http.ResponseWriter, r *http.Request) (any, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.excel == nil || len(a.excel.Products) == 0 {
-		return nil, errors.New("a betöltött Excelben nincs terméklista")
-	}
-	a.state.Products = append([]h.Product{}, a.excel.Products...)
-	a.scheduleSave()
-	return map[string]any{"products": a.state.Products, "issues": a.issuesLocked()}, nil
-}
-
-func (a *App) apiExcelOpenExternal(w http.ResponseWriter, r *http.Request) (any, error) {
-	a.mu.Lock()
-	path := ""
-	if a.excel != nil {
-		path = a.excel.Path
-	}
-	a.mu.Unlock()
-	if path == "" || !filepath.IsAbs(path) {
-		return nil, errors.New("a fájl helye nem ismert")
-	}
-	return map[string]any{"ok": true}, openPath(path)
+	return map[string]any{"excel": a.excelViewLocked(), "products": a.state.Products, "issues": a.issuesLocked()}, nil
 }
 
 func (a *App) apiExcelClose(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -812,40 +666,6 @@ func (a *App) apiExcelClose(w http.ResponseWriter, r *http.Request) (any, error)
 	return map[string]any{"issues": a.issuesLocked()}, nil
 }
 
-func (a *App) apiDemoSave(w http.ResponseWriter, r *http.Request) (any, error) {
-	a.mu.Lock()
-	name, dir := a.importNameLocked(), a.importDirLocked()
-	a.mu.Unlock()
-	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-		dir = documentsDir()
-	}
-	path, err := a.pickSave("Minta Excel mentése", dir, name,
-		[]fileFilter{{"Excel munkafüzet", []string{"*.xlsx"}}})
-	if err != nil {
-		return nil, err
-	}
-	if path == "" {
-		return map[string]any{"cancelled": true}, nil
-	}
-	if !strings.HasSuffix(strings.ToLower(path), ".xlsx") {
-		path += ".xlsx"
-	}
-	if err := os.WriteFile(path, a.demoXLSX, 0o644); err != nil {
-		return nil, fmt.Errorf("a mentés nem sikerült: %w", err)
-	}
-	if a.checkImportName(path) != nil {
-		// más néven mentve: nem töltjük be (a program csak a beállított nevű Excelt olvassa)
-		return map[string]any{"savedOnly": path}, nil
-	}
-	a.mu.Lock()
-	a.imp.ExcelDir = filepath.Dir(path)
-	a.mu.Unlock()
-	if err := a.loadExcelPath(path, true); err != nil {
-		return nil, err
-	}
-	return a.excelResponse()
-}
-
 func (a *App) apiImagesCheck(w http.ResponseWriter, r *http.Request) (any, error) {
 	a.mu.Lock()
 	targets := h.CollectImageTargets(a.state.Content, a.state.Products, a.partners(), a.template())
@@ -855,6 +675,39 @@ func (a *App) apiImagesCheck(w http.ResponseWriter, r *http.Request) (any, error
 	res := h.CheckImages(ctx, targets)
 	sort.SliceStable(res, func(i, j int) bool { return rank(res[i].Status) < rank(res[j].Status) })
 	return map[string]any{"results": res}, nil
+}
+
+// apiMailSize a kijelölt partnerek kész leveleinek mérete (Gmail-levágás: kb. 100 KB fölött).
+// A kampány linkparaméterei (UTM) a Postmark-beállításokból jönnek, mert a küldött levélben is ott vannak.
+func (a *App) apiMailSize(w http.ResponseWriter, r *http.Request) (any, error) {
+	var req struct {
+		Only []int `json:"only"`
+	}
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	pm := a.loadPostmarkSettings()
+	params := h.CampaignUTM(pm.UTM, firstNonEmptyStr(pm.Campaign, "kampany"))
+	a.mu.Lock()
+	content := cloneContent(a.state.Content)
+	products := append([]h.Product{}, a.state.Products...)
+	partners := append([]h.Partner{}, a.partners()...)
+	tpl := a.template()
+	a.mu.Unlock()
+	only := req.Only
+	if len(partners) > 0 && len(only) == 0 {
+		return nil, errors.New("nincs kijelölt partner")
+	}
+	return h.MeasureMailSizes(content, products, partners, only, tpl, params)
+}
+
+func firstNonEmptyStr(v ...string) string {
+	for _, s := range v {
+		if s = strings.TrimSpace(s); s != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 func rank(s string) int {

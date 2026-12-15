@@ -33,13 +33,6 @@ func main() {
 		noOpen   = flag.Bool("nem-nyit", false, "nem nyit ablakot, csak kiírja a címet (fejlesztéshez)")
 		debug    = flag.Bool("debug", false, "fejlesztői eszközök engedélyezése")
 		cfgDir   = flag.String("beallitasok", "", "a beállítások mappája (alapból a felhasználói AppData)")
-		batch    = flag.Bool("batch", false, "felület nélküli generálás (lásd -excel, -sablon, -kimenet)")
-		excel    = flag.String("excel", "", "batch: a partnerlista (xlsx)")
-		content  = flag.String("tartalom", "", "batch: tartalom JSON (üresen a mentett beállítások)")
-		tplFlag  = flag.String("sablon", "", "batch: v1, v2, v6, v6t, v9 vagy a sablon azonosítója (üresen a mentett)")
-		outDir   = flag.String("kimenet", "", "batch: kimeneti mappa")
-		eml      = flag.Bool("eml", false, "batch: EML fájlok is")
-		from     = flag.String("felado", "", "batch: feladó az EML-hez")
 		selftest = flag.Bool("onteszt", false, "beépített önteszt (CI)")
 		smoke    = flag.Bool("fustteszt", false, "ablak-teszt: megnyitja a felületet, majd kilép (CI)")
 		feedtest = flag.Bool("feedteszt", false, "az élő cikktörzs letöltése és feldolgozása, statisztikával (CI)")
@@ -55,7 +48,7 @@ func main() {
 			configDir = filepath.Join(d, "EnergofishHirlevel")
 		}
 	}
-	setupLog(configDir, *batch || *selftest || *noOpen || *feedtest || *ptest != "")
+	setupLog(configDir, *selftest || *noOpen || *feedtest || *ptest != "")
 
 	if *ptest != "" {
 		if err := runPartnerTest(*ptest); err != nil {
@@ -99,14 +92,6 @@ func main() {
 
 	// a program mellé tett partnerforrasok.txt egyszeri beolvasása (titkosítva a beállításokba)
 	app.importSourcesFiles()
-
-	if *batch {
-		if err := runBatch(app, *excel, *content, *tplFlag, *outDir, *eml, *from); err != nil {
-			log.Printf("HIBA: %v", err)
-			os.Exit(1)
-		}
-		return
-	}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(*port))
 	if err != nil {
@@ -228,59 +213,6 @@ func fatal(err error) {
 	log.Printf("végzetes hiba: %v", err)
 	showError(appTitle, err.Error())
 	os.Exit(1)
-}
-
-// runBatch felület nélküli generálás (pl. ütemezett feladatból).
-func runBatch(app *App, excelPath, contentPath, tpl, out string, eml bool, from string) error {
-	if excelPath == "" {
-		return errors.New("add meg az -excel kapcsolót")
-	}
-	if err := app.loadExcelPath(excelPath, true); err != nil {
-		return err
-	}
-	app.mu.Lock()
-	defer app.mu.Unlock()
-	if contentPath != "" {
-		data, err := os.ReadFile(contentPath)
-		if err != nil {
-			return err
-		}
-		c, products, err := h.ImportJSON(data)
-		if err != nil {
-			return err
-		}
-		for k, v := range c {
-			app.state.Content[k] = v
-		}
-		if len(products) > 0 {
-			app.state.Products = products
-		}
-	}
-	if tpl != "" {
-		t := h.FindTemplate(app.tpls(), tpl)
-		if t == nil {
-			return fmt.Errorf("ismeretlen sablon: %s (v1 vagy v2)", tpl)
-		}
-		app.state.Template = t.ID
-	}
-	if out == "" {
-		out = app.state.Output.Dir
-	}
-	for _, is := range app.excelIssue {
-		if is.Level == h.LevelError && is.Scope == h.ScopeExcel {
-			return errors.New(is.Message)
-		}
-	}
-	res, err := h.Generate(app.assets, app.template(), app.state.Content, app.state.Products, app.excel.Partners,
-		h.GenerateOptions{OutputDir: out, EML: eml, From: from, FilePattern: app.state.Output.FilePattern})
-	if err != nil {
-		return err
-	}
-	log.Printf("kész: %d hírlevél, %d kihagyva → %s", res.Generated, len(res.Skipped), res.Folder)
-	for _, s := range res.Skipped {
-		log.Printf("  kihagyva: %d. sor %s (%s)", s.Row, s.Email, s.Reason)
-	}
-	return nil
 }
 
 // runSelfTest a beágyazott demóadatokkal mindhárom sablont legenerálja.

@@ -33,7 +33,7 @@ var Groups = []Group{
 	{ID: "level", Title: "Személyes levél", Icon: "pen", Desc: "Megszólítás és a vezetői levél. A megszólítás partnerenként töltődik ki."},
 	{ID: "ajanlat", Title: "Ajánlat", Icon: "grid", Desc: "Az ajánlatblokk szövegei. Maguk a termékek a Termékek fülön vannak."},
 	{ID: "kerdes", Title: "Egy kérdés", Icon: "poll", Poll: true, Desc: "Csak a kérdés-blokkos (hozzáadott) sablonokban. Üres kérdésnél a blokk elmarad."},
-	{ID: "kepviselo", Title: "Képviselő-blokk", Icon: "user", Desc: "A képviselő neve, fotója és elérhetősége az Excelből jön, itt a közös szövegek vannak."},
+	{ID: "kepviselo", Title: "Képviselő-blokk", Icon: "user", Desc: "A képviselő neve, fotója és elérhetősége a partnertörzsből jön, itt a közös szövegek vannak."},
 	{ID: "lablec", Title: "Lábléc és közösségi linkek", Icon: "footer", Desc: "Cégadatok, leiratkozás, közösségi oldalak."},
 	{ID: "halado", Title: "Termék-linkek és követés", Icon: "link", Desc: "Alapértelmezett kép- és termékoldal-minták, UTM-paraméterek."},
 }
@@ -90,7 +90,7 @@ var Fields = []Field{
 	{Key: "offer.badge", Label: "Jelvény (jobbra fent)", Group: "ajanlat", Kind: "text", Required: true, Soft: 30, Half: true, Tokens: true},
 	{Key: "offer.intro", Label: "Bevezető mondat", Group: "ajanlat", Kind: "textarea", Required: true, Soft: 160, Tokens: true},
 	{Key: "offer.cta", Label: "Gombfelirat a termékeken", Group: "ajanlat", Kind: "text", Required: true, Soft: 12, Half: true,
-		Help: "Ha a termék saját feliratot kap az Excelben, az az erősebb."},
+		Help: "Ha a termék saját feliratot kap a Termékek lépésben, az az erősebb."},
 	{Key: "offer.more", Label: "„Teljes ajánlat” link felirata", Group: "ajanlat", Kind: "text", Soft: 60},
 	{Key: "offer.more.url", Label: "„Teljes ajánlat” link címe", Group: "ajanlat", Kind: "url", Tokens: true,
 		Help: "Üresen hagyva a link elmarad."},
@@ -129,9 +129,9 @@ var Fields = []Field{
 
 	// --- Haladó ---
 	{Key: "offer.imagePattern", Label: "Termékkép alapértelmezett címe", Group: "halado", Kind: "url",
-		Help: "Ha az Excelben üres a kép link, ez lesz. A {cikkszam} a cikkszámra cserélődik."},
+		Help: "Ha a terméknél üres a kép link, ez lesz. A {cikkszam} a cikkszámra cserélődik."},
 	{Key: "offer.urlPattern", Label: "Termékoldal alapértelmezett címe", Group: "halado", Kind: "url",
-		Help: "Ha az Excelben üres a gomb link, ez lesz. A {cikkszam} a cikkszámra cserélődik."},
+		Help: "Ha a terméknél üres a gomb link, ez lesz. A {cikkszam} a cikkszámra cserélődik."},
 	{Key: "offer.linkParams", Label: "Link-kiegészítés (UTM-paraméterek)", Group: "halado", Kind: "text", Tokens: true,
 		Placeholder: "utm_source=hirlevel&utm_medium=email&utm_campaign=2026-10",
 		Help:        "A termék- és „teljes ajánlat” linkek végére fűzi a program. Üresen hagyva nem módosít."},

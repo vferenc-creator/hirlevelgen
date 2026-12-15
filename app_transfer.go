@@ -484,15 +484,6 @@ func (a *App) applyTransfer(p *transferPayload) (map[string]any, error) {
 			notes = append(notes, fmt.Sprintf("A kimeneti mappa (%s) ezen a gépen nem létezik, helyette: %s.", s.State.Output.Dir, defaultOutputDir()))
 			s.State.Output.Dir = defaultOutputDir()
 		}
-		if s.Import.ExcelDir != "" && !existsDir(s.Import.ExcelDir) {
-			notes = append(notes, fmt.Sprintf("Az import Excel mappája (%s) ezen a gépen nem létezik, helyette a program mappája.", s.Import.ExcelDir))
-			s.Import.ExcelDir = ""
-		}
-		if s.ExcelPath != "" {
-			if _, err := os.Stat(s.ExcelPath); err != nil {
-				s.ExcelPath, s.ExcelMod = "", time.Time{}
-			}
-		}
 		b, _ := json.MarshalIndent(s, "", "  ")
 		if err := writeFileAtomic(a.configPath, b); err != nil {
 			return nil, fmt.Errorf("a beállítások nem menthetők: %v", err)
@@ -603,7 +594,8 @@ func (a *App) reloadAfterTransfer() error {
 	a.lib = lib
 	a.state = a.defaultState()
 	a.excel, a.excelIssue = nil, nil
-	a.imp, a.b2bSet = ImportSettings{}, B2BSettings{}
+	a.campaign, a.campaignName = "", ""
+	a.b2bSet = B2BSettings{}
 	a.mu.Unlock()
 	a.loadSaved() // (a hívó nem tarthatja a zárat: az Excel és a partnerhalmaz betöltése maga zárol)
 	return nil

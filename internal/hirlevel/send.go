@@ -106,6 +106,7 @@ type SendPlan struct {
 	Uncertain   int            `json:"uncertain"`
 	NoReplyTo   int            `json:"noReplyTo"`
 	Big         int            `json:"big"`
+	BigNames    []string       `json:"bigNames,omitempty"`
 	MaxKB       int            `json:"maxKB"`
 	Batches     int            `json:"batches"`
 	Headers     bool           `json:"headers"` // saját List-Unsubscribe fejlécek
@@ -380,10 +381,11 @@ func BuildSendPlan(in SendInput) *SendPlan {
 			plan.NoReplyTo++
 		}
 		size := len(m.HtmlBody)
-		if size > 100*1024 {
+		if size > GmailClipBytes {
 			plan.Big++
+			plan.BigNames = append(plan.BigNames, firstNonEmpty(pr.p.Name, pr.p.Company, pr.p.Email))
 		}
-		if kb := (size + 1023) / 1024; kb > plan.MaxKB {
+		if kb := SizeKB(size); kb > plan.MaxKB {
 			plan.MaxKB = kb
 		}
 		plan.Items = append(plan.Items, SendItem{PartnerID: pr.pid, Name: firstNonEmpty(pr.p.Name, pr.p.Company), Row: pr.p.Row, Msg: m,
@@ -424,7 +426,8 @@ func BuildSendPlan(in SendInput) *SendPlan {
 	plan.Recipients = len(plan.Items)
 	plan.Batches = len(Batches(plan.Items))
 	if plan.Big > 0 {
-		warnf("%d levél nagyobb 100 KB-nál (legnagyobb: %d KB) – a Gmail ezeket levágja („Az üzenet le van vágva”).", plan.Big, plan.MaxKB)
+		warnf("%d levél nagyobb %d KB-nál (legnagyobb: %d KB; %s) – a Gmail ezeket levágja („Az üzenet le van vágva”), és a lábléc a leiratkozó linkkel nem látszik. Rövidíts a szövegen vagy vegyél ki termékeket (Ellenőrzés › Levélméret).",
+			plan.Big, GmailClipBytes/1024, plan.MaxKB, clipExamples(plan.BigNames, 3))
 	}
 	if plan.NoReplyTo > 0 {
 		warnf("%d levélnél nincs képviselői e-mail cím: ezeknél a válasz a feladóhoz megy.", plan.NoReplyTo)
