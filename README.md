@@ -278,6 +278,8 @@ A program ellenőrzi a sablont: ismeretlen `{{mezőt}}` használó fájlt nem ve
 
 A verziószám a kiadás száma (`v1.4.<build>`): ugyanez látszik a programban, a kiadás címében és a Windows-fájltulajdonságokban. (A régebbi, 1.4.1–1.4.15 belső számokat ez a lista már a kiadás számával mutatja.)
 
+**1.4.47** – Felületi (UI) tesztek: a program teljes felületét egy böngésző kattintja végig minden lépésen, hamis külső szolgáltatásokkal (`uitest/`), és a kiadó szkript minden kiadás előtt lefuttatja. Javítva: a Küldés lépés Ellenőrzés gombja elakadt (JavaScript-hiba), ha minden kép rendben volt.
+
 **1.4.46** – Állapot-ellenőrzés: a jelentésben (a felületen és a PDF-ben is) ott vannak a vizsgált pontos címek és a „Használt címek” összesítő (a partnertörzs tokenje rövidítve); a PDF-készítés megbízhatóbb (ideiglenes helyre nyomtat, a régi fej nélküli móddal is próbálkozik, a hibát a naplóba írja), és ha mégsem sikerül, a jelentés HTML-ben mentődik. Új önteszt: `-pdfteszt <fájl>`. Felhasználói dokumentáció 1.5.
 
 **1.4.45** – **Állapot-ellenőrzés** (Beállítások › Állapot-ellenőrzés, a ⋮ menüből is): egy gombnyomással megvizsgálja a partnertörzs-forrásokat (célcsoportonként), mind a hét cikktörzset, a képtár webcímét, az FTP-t és a Postmarkot, és kiírja, mi nem elérhető, mi hibás, és hol változott a formátum (új vagy hiányzó mezők, más szerkezet, gyanúsan kevés partner vagy cikk). Semmit nem módosít; a jelentés PDF-be menthető. A Kampányok ablakban és a Beállítások leírásaiban a szövegek nem törnek szó közepén. Felhasználói dokumentáció 1.4.
@@ -389,7 +391,8 @@ Go 1.25+, külső futtatókörnyezet nélkül; a felület beágyazott HTML/CSS/J
 
 ```
 ./build.sh 1.4.44       # tesztek + dist/EnergofishHirlevel.exe (Linuxról is fordítható)
-./release.ps1 -NoPublish  # helyi kiadás próbája: tesztek, exe, öntesztek (közzététel nélkül)
+./release.ps1 -NoPublish  # helyi kiadás próbája: tesztek, exe, öntesztek, UI-tesztek (közzététel nélkül)
+node uitest/run.js <exe>  # csak a felületi tesztek (lásd uitest/README.md)
 go test ./...           # egység- és API-tesztek
 go run . -bongeszo      # fejlesztői futtatás böngészőben
 ```

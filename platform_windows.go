@@ -33,6 +33,9 @@ func documentsDir() string {
 
 // openPath mappát az Intézőben, fájlt az alapértelmezett programmal nyit meg.
 func openPath(p string) error {
+	if uiTestOpened(p) {
+		return nil
+	}
 	if st, err := os.Stat(p); err == nil && st.IsDir() {
 		return exec.Command("explorer.exe", p).Start()
 	}
@@ -40,6 +43,9 @@ func openPath(p string) error {
 }
 
 func openURL(u string) error {
+	if uiTestOpened(u) {
+		return nil
+	}
 	return exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", u).Start()
 }
 

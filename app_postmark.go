@@ -557,7 +557,7 @@ func (a *App) preflight(ctx context.Context, req sendRequest, sync bool) (*sendP
 		}
 		res := check(ictx, h.CollectImageTargets(prep.content, prep.products, sel, prep.tpl))
 		cancel()
-		var errs []string
+		errs := []string{} // üresen is lista (nem null): a felület a hosszát olvassa
 		warns := 0
 		for _, c := range res {
 			switch c.Status {

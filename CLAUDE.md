@@ -301,6 +301,10 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
+- **2026-12-15 · 1.4.47** – felületi tesztek (`uitest/`, Playwright, hamis szolgáltatások, ~70 lépés; a
+  `release.ps1` futtatja); a tesztek által talált hiba: a küldés előtti ellenőrzés `images.errors` null →
+  JS-hiba a felületen (javítva + Go-teszt). Tesztkapcsoló: `EF_UITESZT_VALASZTO` (fájlválasztók válasza,
+  megnyitások naplózása).
 - **2026-12-15 · 1.4.46** – a felhasználónál a PDF nem készült el („nem készült PDF”), helyben nem volt
   reprodukálható (GUI-exe, valódi beállítások másolata, ékezetes út mind jó) → robusztusabb nyomtatás + naplózás
   + HTML-tartalék; a vizsgált címek a jelentésben (dok. 1.5).

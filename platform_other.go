@@ -31,9 +31,19 @@ func opener() string {
 	return "xdg-open"
 }
 
-func openPath(p string) error { return exec.Command(opener(), p).Start() }
+func openPath(p string) error {
+	if uiTestOpened(p) {
+		return nil
+	}
+	return exec.Command(opener(), p).Start()
+}
 
-func openURL(u string) error { return exec.Command(opener(), u).Start() }
+func openURL(u string) error {
+	if uiTestOpened(u) {
+		return nil
+	}
+	return exec.Command(opener(), u).Start()
+}
 
 // runWindow: saját ablak csak Windowson van, máshol a böngésző nyílik meg.
 func runWindow(a *App, url string, debug bool) bool { return false }

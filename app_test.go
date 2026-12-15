@@ -821,6 +821,9 @@ func TestAPIPostmarkSend(t *testing.T) {
 	if _, ok := plan["errors"].([]any); !ok {
 		t.Error("a hibák listája null")
 	}
+	if _, ok := c["images"].(map[string]any)["errors"].([]any); !ok {
+		t.Error("a képhibák listája null (a felület elakadna)")
+	}
 	if c["ok"] != true || c["stream"].(map[string]any)["handling"] != "Custom" || c["suppressed"].(float64) != 1 {
 		t.Fatalf("ellenőrzés: %v", c)
 	}

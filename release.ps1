@@ -28,7 +28,9 @@ param(
     # A WebView2 ablak-teszt kihagyása (ablakot nyit a képernyőn).
     [switch]$SkipWindowTest,
     # Az élő cikktörzs-tesztek (energofish.hu) kihagyása.
-    [switch]$SkipLiveFeed
+    [switch]$SkipLiveFeed,
+    # A felületi (UI) tesztek kihagyása (uitest/, Playwright).
+    [switch]$SkipUITest
 )
 
 $ErrorActionPreference = 'Stop'
@@ -206,6 +208,14 @@ try {
         }
     }
 
+    if (-not $SkipUITest) {
+        Show-Step 'Felületi (UI) tesztek: a program végigkattintva, hamis külső szolgáltatásokkal'
+        $node = Find-Tool 'C:\Github\programok\node22\node.exe' 'node'
+        $uiOut = Join-Path $work 'uiteszt'
+        & $node (Join-Path $root 'uitest\run.js') $exe $uiOut | Where-Object { $_ -match '^(HIBA|\s{5})|lépés,' } | ForEach-Object { "   $_" }
+        if ($LASTEXITCODE -ne 0) { throw "UI-teszt hiba – részletek és képernyőképek: $uiOut" }
+    }
+
     if ($NoPublish) {
         Show-Step 'Próbafuttatás vége'
         Write-Host "Minden teszt rendben. Az exe: $exe (a forrás verziófájljai visszaállnak, semmi nem ment fel)."
@@ -249,7 +259,7 @@ Letöltés: **EnergofishHirlevel.exe** (telepítés nélkül, dupla kattintássa
 
 **Változások ($Version):** $changes
 
-Helyben fordítva és tesztelve (egységtesztek, önteszt, élő cikktörzsek, WebView2 ablak-teszt).
+Helyben fordítva és tesztelve (egységtesztek, önteszt, felületi tesztek, élő cikktörzsek, WebView2 ablak-teszt).
 Commit: $sha
 "@
     $notesFile = Join-Path $work 'kiadasi-jegyzet.md'
