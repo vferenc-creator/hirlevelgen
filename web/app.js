@@ -384,6 +384,7 @@ function toggleMenu() {
   const item = (ic, label, fn) => h('button', { onclick: () => { m.classList.add('hidden'); fn(); } }, icon(ic), label);
   m.replaceChildren(
     item('gear', 'Beállítások…', () => openSettings()),
+    item('shield', 'Állapot-ellenőrzés…', () => openSettings('diag')),
     h('hr'),
     item('save', 'Tartalom mentése fájlba…', exportContent),
     item('open', 'Tartalom betöltése fájlból…', importContent),
@@ -3801,6 +3802,8 @@ async function openSettings(focus) {
     h('div', { class: 'p-sub tr-p', style: { marginTop: '8px' }, text: 'Benne van: a beállítások és a hírlevél tartalma, a Postmark-tokenek, az FTP-jelszó, a partnertörzs-források, a cikktörzs-címek, a hozzáadott sablonok, a saját képek (képviselőfotók) és a leiratkozólista. Nincs benne: a letöltött partnertörzs (a forrásokból újra letöltődik), a naplók és az időzített küldés.' }));
 
   // alaphelyzet
+  const diagSec = sec('diag', 'shield', 'Állapot-ellenőrzés', 'Minden bemenet és kapcsolat egyben: a partnertörzs-források (célcsoportonként), a cikktörzsek (országonként), a képtár webcíme, az FTP és a Postmark. Kiírja, mi nem elérhető, mi hibás, és hol változott a formátum. Semmit nem módosít: a partnertörzs ideiglenesen töltődik le, a gépen lévő adatokhoz nem nyúl.',
+    diagBody());
   const resetSec = sec('reset', 'reset', 'Alaphelyzet', 'A betöltött adatok törlése a hírlevélből. A források, a beállítások és a közös tartalom megmaradnak.',
     h('div', { class: 'btn-row' },
       h('button', { class: 'btn btn-outline btn-sm btn-danger', onclick: () => resetData(true, false) }, icon('trash', 15), `Termékek törlése (${S.state.products.length})`),
@@ -3811,7 +3814,7 @@ async function openSettings(focus) {
         h('div', { class: 'p-sub', text: 'Minden beállítás az első indításkori értékre áll (a régiekről másolat készül). Ha a program el sem indul rendesen: EnergofishHirlevel.exe -alaphelyzet' })),
       h('button', { class: 'btn btn-dark btn-sm', onclick: () => openFactoryReset() }, icon('reset', 15), 'Visszaállítás…')));
 
-  const nav = h('div', { class: 'set-nav' }, [['feed', 'Cikktörzs'], ['sources', 'Partnertörzs-források'], ['ftp', 'Képtár (FTP)'], ['transfer', 'Átvitel'], ['reset', 'Alaphelyzet']].map(([id, t]) =>
+  const nav = h('div', { class: 'set-nav' }, [['diag', 'Állapot-ellenőrzés'], ['feed', 'Cikktörzs'], ['sources', 'Partnertörzs-források'], ['ftp', 'Képtár (FTP)'], ['transfer', 'Átvitel'], ['reset', 'Alaphelyzet']].map(([id, t]) =>
     h('button', { type: 'button', text: t, onclick: () => { const el = document.getElementById('set-' + id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } })));
   const done = () => { document.removeEventListener('keydown', key); bg.remove(); };
   const key = e => { if (e.key === 'Escape' && !document.querySelector('.modal-bg + .modal-bg')) done(); };
@@ -3819,11 +3822,54 @@ async function openSettings(focus) {
     h('div', { class: 'modal settings', role: 'dialog' },
       h('div', { class: 'mh' }, h('span', null, icon('gear', 18), ' Beállítások'), h('button', { class: 'x', title: 'Bezárás', onclick: done }, icon('x', 18))),
       nav,
-      h('div', { class: 'mb' }, feedSec, srcSec, ftpSec, transferSec, resetSec),
+      h('div', { class: 'mb' }, diagSec, feedSec, srcSec, ftpSec, transferSec, resetSec),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-primary', text: 'Kész', onclick: done }))));
   document.body.append(bg);
   document.addEventListener('keydown', key);
   if (focus) { const el = document.getElementById('set-' + focus); if (el) el.scrollIntoView({ block: 'start' }); }
+}
+
+/* ---------------------------------------------- állapot-ellenőrzés */
+
+// Az Állapot-ellenőrzés rész a Beállításokban: futtatás, eredmény csoportonként, mentés PDF-be.
+function diagBody() {
+  const box = h('div', { class: 'diag' });
+  const draw = () => {
+    const r = S.diag;
+    const label = { ok: 'rendben', warn: 'figyelem', error: 'hiba', info: 'tájékoztatás' };
+    const cls = { ok: 'ok', warn: 'warn', error: 'err', info: 'muted' };
+    const runBtn = h('button', { class: 'btn btn-primary btn-sm', dataset: { busy: 'Ellenőrzés… (fél–egy perc)' }, onclick: e => busy(e.currentTarget, async () => {
+      try { S.diag = await api('/api/diag/run'); draw(); } catch (err) { toast(err.message, 'err'); }
+    }) }, icon('refresh', 15), r ? 'Újraellenőrzés' : 'Ellenőrzés indítása');
+    const pdfBtn = r ? h('button', { class: 'btn btn-outline btn-sm', dataset: { busy: 'PDF készül…' }, onclick: e => busy(e.currentTarget, async () => {
+      try {
+        const x = await api('/api/diag/pdf');
+        if (x.cancelled) return;
+        toast(`Mentve: ${x.path}`, 'ok', { timeout: 9000 });
+        openPath(x.path);
+      } catch (err) { toast(err.message, 'err', { timeout: 12000 }); }
+    }) }, icon('download', 15), 'Mentés PDF-be…') : null;
+    const parts = [h('div', { class: 'btn-row' }, runBtn, pdfBtn,
+      r ? h('span', { class: 'p-sub', text: `${fmtTime(r.started)} · ${(r.millis / 1000).toFixed(1)} s` }) : null)];
+    if (r) {
+      const c = r.counts || {};
+      parts.push(h('div', { class: 'diag-sum' },
+        h('span', { class: 'pill ok', text: `${c.ok || 0} rendben` }), h('span', { class: 'pill warn', text: `${c.warn || 0} figyelem` }),
+        h('span', { class: 'pill err', text: `${c.error || 0} hiba` }), c.info ? h('span', { class: 'pill muted', text: `${c.info} tájékoztatás` }) : null));
+      let group = '';
+      for (const it of r.items || []) {
+        if (it.group !== group) { group = it.group; parts.push(h('div', { class: 'label-caps diag-g', text: group })); }
+        parts.push(h('div', { class: 'diag-row' },
+          h('div', { class: 'diag-n', text: it.name }),
+          h('span', { class: 'pill ' + (cls[it.status] || 'muted'), text: label[it.status] || it.status }),
+          h('div', { class: 'diag-t' }, h('div', { text: it.summary }),
+            (it.details || []).length ? h('ul', null, it.details.map(d => h('li', { text: d }))) : null)));
+      }
+    }
+    box.replaceChildren(...parts);
+  };
+  draw();
+  return box;
 }
 
 /* ---------------------------------------------- beállítások átvitele */

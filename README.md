@@ -166,6 +166,17 @@ A fejléc **Kampány** gombja (a ⚙ mellett) a hírlevél munkaállapotát keze
 
 A kampányok a `%APPDATA%\EnergofishHirlevel\kampanyok\` mappában vannak, kampányonként egy JSON-fájlban.
 
+## Állapot-ellenőrzés (1.4.45)
+
+A **Beállítások › Állapot-ellenőrzés** (vagy a ⋮ menü) **Ellenőrzés indítása** gombja egyben megvizsgálja a program összes bemenetét és kapcsolatát, és csoportonként kiírja az eredményt (rendben / figyelem / hiba / tájékoztatás):
+
+- **Partnertörzs-források** – célcsoportonként letölti az exportot, és jelzi: elérhető-e (HTTP-válasz, lejárt token), hány rekord és partner van benne, változott-e a formátuma (lista / számozott objektum, új vagy hiányzó mezők), és nem gyanúsan kevés-e a partner a gépen lévőhöz képest (80%-os zár).
+- **Cikktörzsek** – mind a hét országét letölti és feldolgozza: elérhető-e, értelmezhető-e a formátum, hány cikk van benne, és a cikkek hány százalékánál hiányzik név, ár, kép vagy link (ha a többségénél, az formátumváltozásra utal).
+- **Képtár** – a webcímről letölthető-e a logó; az FTP-bejelentkezés és a képtár mappájának listázása (titkosított-e a kapcsolat).
+- **Postmark** – érvényes-e a token, elérhető-e az üzenetfolyam, és éles küldéshez „Custom”-e a leiratkozás-kezelés.
+
+Semmit nem módosít: a partnertörzs egy ideiglenes mappába töltődik le, a gépen lévő adatbázishoz és a leiratkozó linkekhez nem nyúl, token és jelszó nem kerül a jelentésbe. A **Mentés PDF-be…** a jelentést PDF-fájlba menti (a Windowsba épített Microsoft Edge nyomtatja).
+
 ## Levélméret és Gmail-levágás (1.4.44)
 
 A Gmail a kb. 100 KB-nál nagyobb levelet levágja („Az üzenet le van vágva”): a levél alja, a lábléc és a leiratkozó link sem látszik. Az *Ellenőrzés* lépés **Levélméret ellenőrzése** gombja a kijelölt partnerek kész levelét (a kampány UTM-paramétereivel együtt) leméri, és listázza a határ fölötti és a határhoz közeli (90–100 KB) leveleket, előnézet-ugrással. A generálás és a küldés előtti ellenőrzés is figyelmeztet, a partnerek nevével. A képek nem számítanak bele, csak a levél szövege és felépítése: a méret a sok szövegtől és terméktől nő.
@@ -267,7 +278,7 @@ A program ellenőrzi a sablont: ismeretlen `{{mezőt}}` használó fájlt nem ve
 
 A verziószám a kiadás száma (`v1.4.<build>`): ugyanez látszik a programban, a kiadás címében és a Windows-fájltulajdonságokban. (A régebbi, 1.4.1–1.4.15 belső számokat ez a lista már a kiadás számával mutatja.)
 
-**1.4.45** – A Kampányok ablakban a leírások nem törnek szó közepén. Felhasználói dokumentáció 1.3 (kampányok, levélméret, Excel-rész nélkül).
+**1.4.45** – **Állapot-ellenőrzés** (Beállítások › Állapot-ellenőrzés, a ⋮ menüből is): egy gombnyomással megvizsgálja a partnertörzs-forrásokat (célcsoportonként), mind a hét cikktörzset, a képtár webcímét, az FTP-t és a Postmarkot, és kiírja, mi nem elérhető, mi hibás, és hol változott a formátum (új vagy hiányzó mezők, más szerkezet, gyanúsan kevés partner vagy cikk). Semmit nem módosít; a jelentés PDF-be menthető. A Kampányok ablakban és a Beállítások leírásaiban a szövegek nem törnek szó közepén. Felhasználói dokumentáció 1.4.
 
 **1.4.44** – **Kampányok:** a fejléc Kampány gombjával a mostani munka (közös tartalom, termékek, sablon, partnerhalmaz a feltételeivel, a küldés kampányneve) néven menthető, később újranyitható, duplikálható, átnevezhető és törölhető. **Levélméret (Gmail-levágás):** az Ellenőrzés lépésben partnerenként lemérhető a kész levél mérete; a 100 KB fölötti (a Gmail által levágott) és a határhoz közeli levelek listája előnézet-ugrással; a generálás és a küldés előtti ellenőrzés is figyelmeztet, a partnerek nevével. **Az Excel-bemenet kikerült:** a partnerek csak a B2B partnertörzsből, a termékek a cikktörzsből („Új termék”) jönnek; megszűnt az Excel betöltése, a minta Excel, az Import Excel beállítás és a parancssori `-batch -excel` mód. A kiadás mostantól helyben készül (`release.ps1`), és a forráskód zip-ben is mellékelve van.
 

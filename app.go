@@ -66,8 +66,10 @@ type App struct {
 	defProds     []h.Product
 	state        ClientState
 	excel        *h.ExcelData
-	excelIssue   []h.Issue // Excel + partner megállapítások (Excel betöltéskor számolva)
-	campaign     string    // az épp megnyitott kampány azonosítója (üres: nincs mentve)
+	excelIssue   []h.Issue    // Excel + partner megállapítások (Excel betöltéskor számolva)
+	campaign     string       // az épp megnyitott kampány azonosítója (üres: nincs mentve)
+	lastDiag     *DiagReport  // a legutóbbi állapot-ellenőrzés (a PDF-exporthoz)
+	diagHTTP     *http.Client // állapot-ellenőrzés letöltései (tesztekben felülírható)
 	campaignName string
 	configPath   string
 	saveTimer    *time.Timer
@@ -313,6 +315,8 @@ func (a *App) routes() http.Handler {
 		"/api/transfer/apply":           a.apiTransferApply,
 		"/api/images/check":             a.apiImagesCheck,
 		"/api/mailsize":                 a.apiMailSize,
+		"/api/diag/run":                 a.apiDiagRun,
+		"/api/diag/pdf":                 a.apiDiagPDF,
 		"/api/campaigns":                a.apiCampaigns,
 		"/api/campaigns/save":           a.apiCampaignSave,
 		"/api/campaigns/open":           a.apiCampaignOpen,

@@ -119,6 +119,7 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 | `app_settings.go` | beállítások, alaphelyzet, mappák |
 | `app_templates.go` | sablonimport (html/zip), törlés, átnevezés, `handleAsset` (könyvtár → LocalDir → 302 a webes képtárra) |
 | `app_transfer.go` | beállítások átvitele (`.efbeall`) |
+| `app_diag.go` | állapot-ellenőrzés (`/api/diag/run`, `/api/diag/pdf`): partnertörzs ideiglenes `B2BStore`-ba (a valódi adatbázis érintetlen), 7 cikktörzs (`ParseFeed` memóriában, mezőkitöltöttség), képtár-webcím (logó letöltése), FTP, Postmark; jelentés `html/template` → PDF a beépített Edge-dzsel (`--headless=new --print-to-pdf`, `hideWindow`); titkok `MaskSecrets` + `maskEmails` |
 | `app_campaigns.go` | kampányok: `kampanyok\<ÉÉÉÉHHNN-ÓÓPPMM-xxxx>.json` (tartalom, termékek, sablon, partnerhalmaz szűrője, Postmark-kampánynév; partneradat és token nincs benne), API `/api/campaigns[/save|open|duplicate|rename|delete]`; az aktuális kampány a `beallitasok.json` `campaign`/`campaignName` mezőjében |
 | `secret_windows.go` | DPAPI titkosítás (máshol: `secret_other.go`) |
 | `keepawake_windows.go` | `SetThreadExecutionState` (időzítés alatt nem alszik el a gép) |
@@ -230,7 +231,7 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
 - **Verziók:** 1.0 (2026-10-28, program 1.4.42), 1.1 (2026-10-29, képviselőfotók PNG + Képtár…), 1.2
   (2026-10-30: 4.2.1. Képek a hírlevélben, 4.6.1. Visszajelzések és leiratkozottak, 5.4. megjegyzés a régi
   .webp fotókról), 1.3 (2026-12-15, program 1.4.44: 4.7. Kampányok, levélméret a 4.4.-ben, az Excel-rész
-  törölve). 33 oldal (Wordben), 22 ábra.
+  törölve), 1.4 (2026-12-15, program 1.4.45: 5.8. Állapot-ellenőrzés). 36 oldal (Wordben), 23 ábra.
 - **Szerkezet:** 1. Bevezetés · 2. Telepítés (2.4. átvétel) · 3. Felület · 4. Lépések (4.1–4.6, alfejezetek
   4.2.1., 4.3.1., 4.6.1.) · 5. Beállítások (5.1 ablak, 5.2 források, 5.3 Képtár FTP, 5.4 Képviselőfotók,
   5.5 Postmark, 5.6 Átvitel, 5.7 Alaphelyzet) · 6. Hibaelhárítás · 7. Szójegyzék · 8. Verziótörténet ·
@@ -300,6 +301,8 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
+- **2026-12-15 · 1.4.45** – állapot-ellenőrzés a Beállításokban (minden bemenet és kapcsolat, formátumváltozás,
+  PDF-jelentés); dok. 1.4 (5.8. alfejezet).
 - **2026-12-15 · dok. 1.3** – kampányok, levélméret, Excel-rész törölve; új képernyőképek (Adatok, Ellenőrzés,
   Beállítások, Kampányok, Levélméret); a tartalomjegyzék Word szerinti oldalszámokkal.
 - **2026-12-15** – átköltözés a `vferenc-creator/hirlevelgen` repóba, helyi fejlesztés Windowson
