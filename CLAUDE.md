@@ -2,7 +2,7 @@
 
 Ez a fájl a fejlesztés közös memóriája: minden új Claude-munkamenet ebből indul. Minden lezárt
 feladat után bővítendő (8. fejezet: történet, 9.: tanulságok, 11.: nyitott ügyek).
-Utolsó frissítés: 2026-12-23 (kiadott verzió: **1.4.49**, felhasználói dokumentáció: **v1.7**; helyi kiadás: `release.ps1`).
+Utolsó frissítés: 2026-12-23 (kiadott verzió: **1.4.50**, felhasználói dokumentáció: **v1.7**; helyi kiadás: `release.ps1`).
 
 ---
 
@@ -320,7 +320,7 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
-- **2026-12-23 · 1.4.50 (készül)** – típusválasztó az Adatok lépésben; Hírek (v10), Bejelentés (v11), Akció (v12) és Tájékoztató (v13) sablon, a 3. lépés sablonfüggő, `{{#each}}` blokk a
+- **2026-12-23 · 1.4.50** – típusválasztó az Adatok lépésben; Hírek (v10), Bejelentés (v11), Akció (v12) és Tájékoztató (v13) sablon, a 3. lépés sablonfüggő, `{{#each}}` blokk a
   sablonmotorban, termék nélküli küldés; részletes reszponzivitásteszt és Outlook-javítások mind a 9 sablonban; `uitest/scenarios/20-hirek.js`, `21-bejelentes.js`, `22-akcio.js`, `23-tajekoztato.js`. Dok. 1.7.
 - **2026-12-23 · 1.4.49** – (a felhasználó döntése: „legyen úgy, ahogy szerinted jobb”) Postmark 5xx-nél nincs
   automatikus újraküldés: a küldés megáll, a köteg bizonytalan; a felhasználó az Ellenőrzés kártyán oldhatja fel
