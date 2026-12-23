@@ -262,6 +262,16 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
 .type-opt .t{font-weight:800;font-size:15px;color:var(--ink)}
 .type-opt .d{font-size:12.5px;line-height:18px;color:var(--muted)}
 
+/* ---------- Akció: színvilág ---------- */
+.theme-list{display:flex;flex-wrap:wrap;gap:12px}
+.theme-opt{font:inherit;font-weight:700;font-size:13px;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:8px;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 8px 10px;width:112px;cursor:pointer}
+.theme-opt:hover,.theme-opt.on{border-color:var(--orange)}
+.theme-opt.on{background:var(--cream)}
+.theme-opt:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(241,163,43,.35)}
+.theme-opt .sw{width:100%;height:58px;border-radius:7px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+.theme-opt .sw b{font-size:26px;line-height:44px}
+.theme-opt .sw i{display:block;height:10px}
+
 /* ---------- Termékek ---------- */
 .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .toolbar .grow{flex:1}

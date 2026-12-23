@@ -130,6 +130,19 @@ A sablon a híreket egyetlen ismétlődő blokkal írja le; a blokkon belül `{{
 
 A tartalom-fájlban: `news.items.1.title` … `news.items.8.cta`, a hír `on` mezője `"1"` (a levélben) vagy `"0"`. Ha a sablonban nincs `offer.items`, a program nem kér terméket.
 
+### Akció (csak a v12-akcio típusú sablonban)
+
+| Kulcs | Tartalom |
+|---|---|
+| `promo.discount`, `promo.discountNote` | a nagy kedvezmény és amire vonatkozik |
+| `promo.deadlineLabel`, `promo.deadline` | határidősáv |
+| `promo.codeLabel`, `promo.code` | kuponkód |
+| `promo.cta`, `promo.cta.url`, `promo.terms` | fő gomb, feltételek |
+| `promo.theme` | a színvilág azonosítója: `fekete`, `karacsony`, `tel`, `tavasz`, `nyar` |
+| `promo.bg`, `promo.fg`, `promo.muted`, `promo.accent`, `promo.onAccent`, `promo.link`, `promo.stripe` | a színvilág színei, a program tölti ki (stílusban használhatók) |
+| `item.oldPrice` | az eredeti ár a téglában: `{{#if item.oldPrice}}` |
+| `{{#if offer.items}}` | igaz, ha van kiválasztott termék |
+
 ### Bejelentés, meghívó (csak a v11-bejelentes típusú sablonban)
 
 | Kulcs | Tartalom |

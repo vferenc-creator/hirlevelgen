@@ -63,12 +63,12 @@ var defaultAnn = map[string]string{
 	pointKey(2, "text"):  "Meghívónál ide kerülhet a program is, időpontonként egy pont.",
 }
 
-// completeAnn ha a tartalomban van bejelentés, a hiányzó mezőit üresre állítja (a címkék kivételével),
-// hogy a minta ne keveredjen bele.
-func (c Content) completeAnn() Content {
+// completeGroup ha a tartalomban van a csoporthoz (bejelentés, akció) tartozó mező, a hiányzó mezőket üresre
+// állítja (a címkék kivételével), hogy a minta ne keveredjen bele.
+func (c Content) completeGroup(group, prefix string) Content {
 	found := false
 	for k := range c {
-		if strings.HasPrefix(k, "ann.") {
+		if strings.HasPrefix(k, prefix) {
 			found = true
 			break
 		}
@@ -82,7 +82,7 @@ func (c Content) completeAnn() Content {
 	}
 	for i := range Fields {
 		k := Fields[i].Key
-		if _, ok := out[k]; !ok && Fields[i].Group == annGroup && !strings.HasSuffix(k, "Label") {
+		if _, ok := out[k]; !ok && Fields[i].Group == group && !strings.HasSuffix(k, "Label") {
 			out[k] = ""
 		}
 	}
@@ -115,9 +115,8 @@ func buildPoints(values map[string]string) []map[string]string {
 	return out
 }
 
-// ValidateAnn a bejelentést ellenőrzi.
-func ValidateAnn(c Content) []Issue {
-	var out []Issue
+// validateGroup a 3. lépés egy mezőcsoportját ellenőrzi: mintaszöveg, hossz, linkek, a gomb felirata és linkje.
+func validateGroup(c Content, group, ctaKey string, samples map[string]string) (out []Issue) {
 	add := func(level, key, msg string) {
 		out = append(out, Issue{Level: level, Scope: ScopeBlock, Key: key, Index: 0, Message: msg})
 	}
@@ -125,10 +124,10 @@ func ValidateAnn(c Content) []Issue {
 	tokens := PartnerTokens(&SamplePartner)
 	for i := range Fields {
 		f := &Fields[i]
-		if f.Group != annGroup || get(f.Key) == "" {
+		if f.Group != group || get(f.Key) == "" {
 			continue
 		}
-		if strings.HasPrefix(get(f.Key), "Minta") && get(f.Key) == defaultAnn[f.Key] {
+		if def := samples[f.Key]; get(f.Key) == def && (strings.HasPrefix(def, "Minta") || f.Key == "promo.discount") {
 			add(LevelWarn, f.Key, f.Label+": ez még a program mintaszövege – írd át, vagy töröld")
 			continue
 		}
@@ -141,15 +140,22 @@ func ValidateAnn(c Content) []Issue {
 			add(LevelWarn, f.Key, fmt.Sprintf("%s: %d karakter, javasolt legfeljebb %d", f.Label, n, f.Soft))
 		}
 	}
-	if get("ann.cta.url") != "" && get("ann.cta") == "" {
-		add(LevelError, "ann.cta", "Van link, de a gombnak nincs felirata.")
+	if get(ctaKey+".url") != "" && get(ctaKey) == "" {
+		add(LevelError, ctaKey, "Van link, de a gombnak nincs felirata.")
 	}
-	if get("ann.cta") != "" && get("ann.cta.url") == "" {
-		add(LevelWarn, "ann.cta.url", "A gombnak nincs linkje, ezért nem jelenik meg.")
+	if get(ctaKey) != "" && get(ctaKey+".url") == "" {
+		add(LevelWarn, ctaKey+".url", "A gombnak nincs linkje, ezért nem jelenik meg.")
 	}
+	return out
+}
+
+// ValidateAnn a bejelentést ellenőrzi.
+func ValidateAnn(c Content) []Issue {
+	out := validateGroup(c, annGroup, "ann.cta", defaultAnn)
 	for n := 1; n <= MaxPoints; n++ {
-		if get(pointKey(n, "title")) == "" && get(pointKey(n, "text")) != "" {
-			add(LevelError, pointKey(n, "title"), fmt.Sprintf("A(z) %d. pontnak van szövege, de nincs címe, így nem jelenne meg.", n))
+		if strings.TrimSpace(c[pointKey(n, "title")]) == "" && strings.TrimSpace(c[pointKey(n, "text")]) != "" {
+			out = append(out, Issue{Level: LevelError, Scope: ScopeBlock, Key: pointKey(n, "title"),
+				Message: fmt.Sprintf("A(z) %d. pontnak van szövege, de nincs címe, így nem jelenne meg.", n)})
 		}
 	}
 	return out

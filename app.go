@@ -610,6 +610,7 @@ func (a *App) apiInit(w http.ResponseWriter, r *http.Request) (any, error) {
 		"config":        a.configPath,
 		"feed":          a.feedStatusLocked(),
 		"feedCountries": h.FeedCountries,
+		"promoThemes":   h.PromoThemes,
 		"feedURL":       h.DefaultFeedURL,
 		"notices":       a.takeNoticesLocked(),
 		"campaign":      a.currentCampaignLocked(),

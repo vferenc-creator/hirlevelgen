@@ -434,6 +434,19 @@ func BuildText(d *RenderData, tpl *Template) string {
 	line(v["note.signer.name"])
 	line(v["note.signer.title"])
 	gap()
+	if tpl != nil && tpl.HasPromo {
+		line(v["promo.discount"], v["promo.discountNote"])
+		if v["promo.deadline"] != "" {
+			line(v["promo.deadlineLabel"]+":", v["promo.deadline"])
+		}
+		if v["promo.code"] != "" {
+			line(v["promo.codeLabel"]+":", v["promo.code"])
+		}
+		if v["promo.cta.url"] != "" {
+			line(v["promo.cta"]+":", v["promo.cta.url"])
+		}
+		gap()
+	}
 	if tpl != nil && tpl.HasAnn {
 		for _, k := range annEventFields {
 			if v["ann."+k] != "" {
@@ -474,7 +487,7 @@ func BuildText(d *RenderData, tpl *Template) string {
 			gap()
 		}
 	}
-	if len(d.Items) > 0 || tpl == nil || tpl.HasOffer {
+	if len(d.Items) > 0 || tpl == nil || (tpl.HasOffer && !tpl.HasPromo) {
 		line(strings.ToUpper(v["offer.label"]), "·", v["offer.badge"])
 		line(v["offer.intro"])
 		gap()
@@ -485,13 +498,20 @@ func BuildText(d *RenderData, tpl *Template) string {
 			b.WriteString("  " + it["desc"] + "\n")
 		}
 		if price := strings.TrimSpace(it["price"] + "   " + it["deal"]); price != "" {
+			if tpl != nil && tpl.HasPromo && it["oldPrice"] != "" {
+				price += "   (eredeti ár: " + it["oldPrice"] + ")"
+			}
 			b.WriteString("  " + price + "\n")
 		}
 		b.WriteString("  " + it["cta"] + ": " + it["url"] + "\n")
 		gap()
 	}
-	if v["offer.more.url"] != "" && (tpl == nil || tpl.HasOffer) {
+	if v["offer.more.url"] != "" && (len(d.Items) > 0 || tpl == nil || (tpl.HasOffer && !tpl.HasPromo)) {
 		line(v["offer.more"], v["offer.more.url"])
+		gap()
+	}
+	if tpl != nil && tpl.HasPromo {
+		line(v["promo.terms"])
 		gap()
 	}
 	if tpl != nil && tpl.HasPoll && v["poll.question"] != "" {

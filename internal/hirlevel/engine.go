@@ -48,6 +48,7 @@ type Template struct {
 	HasOffer   bool     `json:"hasOffer"`             // vannak-e benne termékek
 	HasNews    bool     `json:"hasNews"`              // vannak-e benne hírek
 	HasAnn     bool     `json:"hasAnn"`               // bejelentés / meghívó
+	HasPromo   bool     `json:"hasPromo"`             // akció: kedvezmény, határidő, színvilág (termék nélkül is küldhető)
 	Unused     []string `json:"unused"`               // a közös tartalom mezői, amelyeket ez a sablon nem használ
 	Builtin    bool     `json:"builtin"`              // a programba épített sablon
 	Custom     bool     `json:"custom"`               // felhasználó által hozzáadott

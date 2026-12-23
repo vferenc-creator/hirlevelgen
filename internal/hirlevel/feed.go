@@ -539,6 +539,9 @@ func (p *FeedProduct) ToProduct(o FeedOptions) Product {
 	cur := list
 	if sale > 0 && (sale < list || list == 0) {
 		cur = sale
+		if o.Price != "none" && list > 0 {
+			pr.OldPrice = FormatMoney(list, country.Code, o.Currency[country.Code])
+		}
 	}
 	if o.Price != "none" && cur > 0 {
 		pr.Price = FormatMoney(cur, country.Code, o.Currency[country.Code]) + suffix

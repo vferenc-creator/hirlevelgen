@@ -210,6 +210,8 @@ func TestBuildPerPartner(t *testing.T) {
 			want := "6 termék"
 			if tpl.HasNews {
 				want = "3 hír"
+			} else if tpl.HasPromo {
+				want = "6 tétel"
 			} else if tpl.HasAnn {
 				want = "Mintapont: mi az újdonság?" // nincs benne darabszám
 			}

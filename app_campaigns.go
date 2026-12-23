@@ -60,6 +60,9 @@ func itemsText(t *h.Template, c h.Content, products []h.Product) string {
 	if t != nil && t.HasNews {
 		out = append(out, fmt.Sprintf("%d hír", len(h.SelectedNews(c))))
 	}
+	if t != nil && t.HasPromo {
+		out = append(out, "akció")
+	}
 	if t != nil && t.HasAnn {
 		out = append(out, "bejelentés")
 	}

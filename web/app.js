@@ -100,6 +100,7 @@ const ICONS = {
   pane: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16"/><path d="M12.5 9h5M12.5 13h5"/>',
   tablet: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.2"/>',
   news: '<path d="M4 4h13v16H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v9a2 2 0 0 1-2 2"/><path d="M7.5 8h6M7.5 12h6M7.5 16h3.5"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
 };
@@ -368,12 +369,13 @@ function isBlocked(i) {
 function contentIssues(scope) { return S.issues.content.filter(i => i.scope === scope); }
 
 // A 3. lépés neve a sablon szerint: Hírek, Bejelentés vagy Termékek.
-function itemsStepLabel() { const t = curTpl(); return t.hasAnn ? 'Bejelentés' : t.hasNews && !t.hasOffer ? 'Hírek' : 'Termékek'; }
+function itemsStepLabel() { const t = curTpl(); return t.hasPromo ? 'Akció' : t.hasAnn ? 'Bejelentés' : t.hasNews && !t.hasOffer ? 'Hírek' : 'Termékek'; }
 
 // „3 hír” / „6 termék”: ami a mostani sablonnal a levélbe kerül.
 function itemsText() {
   const t = curTpl(), out = [];
   if (t.hasNews) out.push(`${newsCount()} hír`);
+  if (t.hasPromo) out.push('akció');
   if (t.hasAnn) out.push('bejelentés');
   if (t.hasOffer !== false) out.push(`${S.state.products.filter(p => p.on).length} termék`);
   return out.join(', ');
@@ -593,12 +595,13 @@ function defaultCampaignName() {
 
 const TYPES = [
   { id: 'offer', name: 'Termékajánló', ic: 'grid', desc: 'Cikkek képpel, árral és rendelés gombbal, a webshop cikktörzséből.' },
+  { id: 'promo', name: 'Akció, kampány', ic: 'tag', desc: 'Nagy kedvezmény, határidő, kuponkód, választható színekkel: Black Friday, karácsony.' },
   { id: 'news', name: 'Hírek', ic: 'news', desc: 'Több rövid hír egy levélben: az első kiemelve, a többi kártyákon.' },
   { id: 'ann', name: 'Bejelentés, meghívó', ic: 'zap', desc: 'Egyetlen téma egy gombbal; eseménynél időponttal és programmal.' },
   { id: 'other', name: 'Egyéb', ic: 'mail', desc: 'Hozzáadott sablonok, amelyekben nincs termék, hír vagy bejelentés.' },
 ];
 
-function tplType(t) { return t.hasAnn ? 'ann' : t.hasNews && !t.hasOffer ? 'news' : t.hasOffer === false ? 'other' : 'offer'; }
+function tplType(t) { return t.hasPromo ? 'promo' : t.hasAnn ? 'ann' : t.hasNews && !t.hasOffer ? 'news' : t.hasOffer === false ? 'other' : 'offer'; }
 
 function typeTemplates() { const ty = tplType(curTpl()); return S.templates.filter(t => tplType(t) === ty); }
 
@@ -643,7 +646,7 @@ function statsRow() {
     h('div', { class: 'stat accent' }, h('b', { text: ex.partners.length }), h('span', { text: 'partner' })),
     h('div', { class: 'stat' }, h('b', { text: reps }), h('span', { text: 'képviselő' })),
     tplType(curTpl()) === 'news' ? h('div', { class: 'stat' }, h('b', { text: newsCount() }), h('span', { text: 'hír' }))
-      : tplType(curTpl()) === 'offer' ? h('div', { class: 'stat' }, h('b', { text: S.state.products.filter(x => x.on).length }), h('span', { text: 'termék' })) : null,
+      : curTpl().hasOffer !== false ? h('div', { class: 'stat' }, h('b', { text: S.state.products.filter(x => x.on).length }), h('span', { text: 'termék' })) : null,
     h('div', { class: 'stat' + (blocked ? ' err' : '') }, h('b', { text: blocked }), h('span', { text: 'hibás, kimarad' })));
 }
 
@@ -1031,6 +1034,7 @@ const MAX_PREVIEW_OPTIONS = 1000;
 const PFIELDS = [
   { k: 'code', label: 'Cikkszám', half: true, req: true },
   { k: 'price', label: 'Ár', half: true, ph: 'pl. 3 090 Ft' },
+  { k: 'oldPrice', label: 'Eredeti ár (áthúzva)', half: true, ph: 'pl. 4 390 Ft', promo: true },
   { k: 'name', label: 'Cikknév', soft: 26, req: true },
   { k: 'desc', label: 'Rövid leírás', soft: 30 },
   { k: 'deal', label: 'Akció (opcionális)', soft: 18, half: true },
@@ -1136,13 +1140,38 @@ function renderNews(p) {
 
 /* --- Bejelentés / meghívó: az ann.* mezők --- */
 
-function renderAnn(p) {
-  const keys = re => S.fields.filter(f => f.key.startsWith('ann.') && re.test(f.key)).map(f => f.key);
-  const part = (ic, title, sub, list, clear) => h('div', { class: 'card card-pad acard' },
+// A 3. lépés egy kártyája mezőkkel; clear = az Ürítés gombbal törölhető mezők.
+function blockPart(ic, title, sub, list, clear) {
+  return h('div', { class: 'card card-pad acard' },
     h('div', { class: 'card-title' }, icon(ic), title,
       clear ? h('button', { class: 'btn btn-ghost btn-sm', style: { marginLeft: 'auto' }, onclick: () => clearFields(clear) }, icon('trash', 15), 'Ürítés') : null),
     h('p', { class: 'card-sub', text: sub }),
     h('div', { class: 'fields' }, list.map(k => fieldRow(S.fields.find(f => f.key === k)))));
+}
+
+/* --- Akció: a promo.* mezők; alatta a termékek --- */
+
+function promoCards() {
+  const k = (...names) => names.map(n => 'promo.' + n);
+  const cur = S.promoThemes.find(t => t.id === S.state.content['promo.theme']) || S.promoThemes[0];
+  const themes = h('div', { class: 'card card-pad', id: 'promoThemes' },
+    h('div', { class: 'card-title' }, icon('image'), 'Színvilág'),
+    h('p', { class: 'card-sub', text: 'A nyitó panel, a gombok és az árak színe. A hozzá illő borítóképet a Tartalom lépés Borító csoportjában választhatod ki.' }),
+    h('div', { class: 'theme-list', role: 'radiogroup', 'aria-label': 'Színvilág' }, S.promoThemes.map(t => h('button', { type: 'button', role: 'radio', class: 'theme-opt' + (t === cur ? ' on' : ''), 'aria-checked': String(t === cur),
+      onclick: () => { S.state.content['promo.theme'] = t.id; $('#promoThemes').replaceWith(promoCards()[2]); syncSoon(0); } },
+      h('span', { class: 'sw', style: { background: t.bg } }, h('b', { style: { color: t.accent }, text: '%' }), h('i', { style: { background: t.accent } })), h('span', { text: t.name })))));
+  return [
+    secHead('03 / Akció', 'Akció', 'A főcím, a bevezető és a borítókép a Tartalom lépés Borító csoportjában van. Amit itt üresen hagysz, az kimarad a levélből.'),
+    h('div', { id: 'nGeneral' }),
+    themes,
+    blockPart('tag', 'Kedvezmény és határidő', 'A kedvezmény óriási betűkkel, a határidő színes sávban jelenik meg.', k('discount', 'discountNote', 'deadlineLabel', 'deadline', 'codeLabel', 'code'), k('discount', 'discountNote', 'deadline', 'code')),
+    blockPart('zap', 'Fő gomb és feltételek', 'A gomb a nyitó panelen van, a feltételek a levél alján.', k('cta', 'cta.url', 'terms')),
+  ];
+}
+
+function renderAnn(p) {
+  const keys = re => S.fields.filter(f => f.key.startsWith('ann.') && re.test(f.key)).map(f => f.key);
+  const part = blockPart;
   p.replaceChildren(
     secHead('03 / Bejelentés', 'Bejelentés vagy meghívó', 'Egy téma, egy gomb. A nagy főcím, a bevezető és a borítókép a Tartalom lépés Borító csoportjában van.'),
     h('div', { id: 'nGeneral' }),
@@ -1203,6 +1232,9 @@ function renderProducts() {
     list.length > MAX_PRODUCT_CARDS ? h('div', { class: 'note warn' }, icon('alert'), h('div', null, `${list.length} termék van betöltve – ez nem hírlevél-terméklista (egy levélbe legfeljebb 48 kerülhet). Csak az első ${MAX_PRODUCT_CARDS} látszik. `,
       h('button', { class: 'linkbtn', text: 'Összes törlése', onclick: () => resetData(true, false) }))) : null,
     h('div', { id: 'plist' }, list.length ? list.slice(0, MAX_PRODUCT_CARDS).map(productCard) : h('div', { class: 'card empty' }, 'Még nincs termék. Az „Új termék” gombbal keress a cikktörzsben.')));
+  if (tpl.hasPromo) p.prepend(...promoCards());
+  autosizeAll(p);
+  updateNewsIssues();
   updateProductIssues();
   renderSteps();
   lookupImages();
@@ -1250,7 +1282,7 @@ function productCard(pr, i) {
   };
   const thumbSoon = debounce(updThumb, 500);
   const card = h('div', { class: 'card pcard' + (pr.on ? '' : ' off'), dataset: { i } });
-  const fields = PFIELDS.map(f => {
+  const fields = PFIELDS.filter(f => !f.promo || curTpl().hasPromo).map(f => {
     const inp = h('input', { class: 'inp', type: 'text', id: `p-${i}-${f.k}`, value: pr[f.k] || '', dataset: { k: f.k }, spellcheck: !f.url,
       placeholder: f.k === 'cta' ? (c['offer.cta'] || '') : f.k === 'image' ? resolveUrl(c['offer.imagePattern'], pr.code || '…') : f.k === 'url' ? resolveUrl(c['offer.urlPattern'], pr.code || '…') : (f.ph || '') });
     const counter = h('span', { class: 'counter' });
@@ -1266,7 +1298,7 @@ function productCard(pr, i) {
       if (f.k === 'image' || f.k === 'code') thumbSoon();
       syncSoon();
     });
-    if (f.k === 'price') inp.addEventListener('blur', () => { const v = formatPrice(inp.value); if (v !== inp.value) { inp.value = v; pr.price = v; syncSoon(0); } });
+    if (f.k === 'price' || f.k === 'oldPrice') inp.addEventListener('blur', () => { const v = formatPrice(inp.value); if (v !== inp.value) { inp.value = v; pr[f.k] = v; syncSoon(0); } });
     if (f.k === 'code') inp.addEventListener('input', () => {
       // a főtermék azonosítójára vagy a saját cikkszámára írt kód megtartja a cikk adatait
       const keep = pr.feed && [pr.feed.code, String(pr.feed.familyId || '')].some(x => x && codeKey(x) === codeKey(inp.value));
@@ -1469,6 +1501,7 @@ async function fillFromFeed(pr) {
       take = keys.filter(k => f[k]);
     }
     for (const k of take) pr[k] = f[k];
+    if (take.includes('price')) pr.oldPrice = f.oldPrice || '';
     pr.images = f.images;
     if (f.feed) pr.feed = f.feed;
     renderProducts();
@@ -1824,6 +1857,7 @@ function renderCheck() {
   else if (c.warn) { cls = 'warn'; ic = 'alert'; title = `Generálható · ${c.warn} figyelmeztetés`; sub = 'A figyelmeztetések nem akadályozzák a generálást, de érdemes átnézni őket.'; }
   const groups = [
     { t: 'Közös tartalom', ic: 'pen', list: contentIssues('content') },
+    curTpl().hasPromo ? { t: 'Akció', ic: 'tag', list: contentIssues('block') } : null,
     curTpl().hasAnn ? { t: 'Bejelentés', ic: 'news', list: contentIssues('block') } : null,
     curTpl().hasNews ? { t: 'Hírek', ic: 'news', list: contentIssues('block') } : null,
     curTpl().hasOffer !== false ? { t: 'Termékek', ic: 'grid', list: contentIssues('product') } : null,
@@ -2733,6 +2767,7 @@ function templatesCard() {
       h('div', { class: 'badges' },
         t.overrides ? h('span', { class: 'pill ok', text: 'frissített' }) : t.custom ? h('span', { class: 'pill ok', text: 'hozzáadott' }) : h('span', { class: 'pill muted', text: 'beépített' }),
         t.hasNews ? h('span', { class: 'pill muted', text: 'hírek' }) : null,
+        t.hasPromo ? h('span', { class: 'pill muted', text: 'akció' }) : null,
         t.hasAnn ? h('span', { class: 'pill muted', text: 'bejelentés, meghívó' }) : null,
         t.hasPoll ? h('span', { class: 'pill muted', text: 'kérdés-blokk' }) : null,
         t.fixedSlots ? h('span', { class: 'pill warn', text: `fix ${t.fixedSlots} termék` }) : null,
@@ -4466,7 +4501,7 @@ async function init() {
   }
   Object.assign(S, {
     fields: d.fields, groups: d.groups, templates: d.templates, tokens: d.tokens, defaults: d.defaults,
-    sample: d.sample, state: d.state, excel: d.excel, mode: d.mode, config: d.config, feedURL: d.feedURL, feedCountries: d.feedCountries || [],
+    sample: d.sample, state: d.state, excel: d.excel, mode: d.mode, config: d.config, feedURL: d.feedURL, feedCountries: d.feedCountries || [], promoThemes: d.promoThemes || [],
     campaign: d.campaign || null,
   });
   renderCampaignBtn();

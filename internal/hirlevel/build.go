@@ -133,6 +133,10 @@ func Build(c Content, products []Product, p *Partner, tpl *Template, assetsFallb
 	}
 
 	values["ann.cta.url"] = AddLogin(AppendParams(values["ann.cta.url"], params), login)
+	values["promo.cta.url"] = AddLogin(AppendParams(values["promo.cta.url"], params), login)
+	for k, v := range FindPromoTheme(values["promo.theme"]).colors() {
+		values[k] = v
+	}
 	rd := &RenderData{Values: values, Points: buildPoints(values)}
 	if tpl != nil && tpl.HasNews {
 		rd.News = buildNews(news, values, params, login)
@@ -147,6 +151,10 @@ func Build(c Content, products []Product, p *Partner, tpl *Template, assetsFallb
 		items = append(items, it)
 	}
 	rd.Items = items
+	values["offer.items"] = "" // feltételként: van-e termék
+	if len(items) > 0 {
+		values["offer.items"] = "1"
+	}
 	return rd
 }
 
@@ -237,6 +245,7 @@ func BuildItem(c Content, pr Product, tokens map[string]string, params string) m
 		"name":     strings.TrimSpace(pr.Name),
 		"desc":     strings.TrimSpace(pr.Desc),
 		"price":    strings.TrimSpace(pr.Price),
+		"oldPrice": strings.TrimSpace(pr.OldPrice),
 		"deal":     strings.TrimSpace(pr.Deal),
 		"cta":      cta,
 	}

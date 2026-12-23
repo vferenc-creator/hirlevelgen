@@ -219,7 +219,7 @@ func TestFeedToProduct(t *testing.T) {
 	list := loadFeedFixture(t)
 	a := list[0].ToProduct(FeedOptions{})
 	if a.Code != "10000-327" || a.Name != "CRAB RED 12CM" || a.Alt != a.Name || a.Desc != "12 cm · Red · Crab" ||
-		a.Price != "530\u00a0Ft" || a.Deal != "−23%, kifutó" || a.URL != list[0].Link || !a.On ||
+		a.Price != "530\u00a0Ft" || a.OldPrice != "690\u00a0Ft" || a.Deal != "−23%, kifutó" || a.URL != list[0].Link || !a.On ||
 		a.Image != "https://images.energofish.hu/codeimage/C10000-327.JPG" || len(a.Images) != 7 {
 		t.Errorf("alap: %+v", a)
 	}
@@ -237,7 +237,7 @@ func TestFeedToProduct(t *testing.T) {
 	}
 	// a 2. cikknek nincs code és large képe: az előnyben részesített helyett a következő jön
 	b := list[1].ToProduct(FeedOptions{Image: "large"})
-	if !strings.Contains(b.Image, "/smallimage/") || b.Price != "8\u00a0690\u00a0Ft" || b.Deal != "" {
+	if !strings.Contains(b.Image, "/smallimage/") || b.Price != "8\u00a0690\u00a0Ft" || b.Deal != "" || b.OldPrice != "" {
 		t.Errorf("2. cikk: %+v", b)
 	}
 	// a szám értékű paraméter a nevével kerül a leírásba, a 30 karakteren túliak kimaradnak

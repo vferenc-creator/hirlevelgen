@@ -120,7 +120,7 @@ func ValidateContentFor(c Content, products []Product, tpl *Template, known map[
 
 	for i := range Fields {
 		f := &Fields[i]
-		if !f.UsedIn(tpl) || f.Group == newsItemGroup || f.Group == annGroup {
+		if !f.UsedIn(tpl) || f.Group == newsItemGroup || f.Group == annGroup || f.Group == promoGroup {
 			continue
 		}
 		v := strings.TrimSpace(c[f.Key])
@@ -207,8 +207,14 @@ func ValidateItems(c Content, products []Product, tpl *Template) []Issue {
 	if tpl != nil && tpl.HasNews {
 		out = ValidateNews(c)
 	}
+	if tpl != nil && tpl.HasPromo {
+		out = append(out, ValidatePromo(c)...)
+	}
 	if tpl != nil && tpl.HasAnn {
 		out = append(out, ValidateAnn(c)...)
+	}
+	if tpl != nil && tpl.HasPromo && len(SelectedProducts(products)) == 0 {
+		return append(out, Issue{Level: LevelInfo, Scope: ScopeProduct, Index: -1, Message: "Nincs kiválasztott termék: a levél csak az akciót mutatja, termékek nélkül."})
 	}
 	if tpl == nil || tpl.HasOffer {
 		out = append(out, ValidateProducts(c, products)...)

@@ -12,7 +12,7 @@ import (
 // itemFields a terméktégla mezői ({{item.x}} / {{offer.items.N.x}}).
 var itemFields = map[string]bool{"url": true, "image": true, "imageAlt": true, "code": true, "name": true,
 	"desc": true, "price": true, "deal": true, "cta": true,
-	"label": true, "title": true, "text": true, "first": true, "num": true} // (az utolsó öt a híreké és a pontoké)
+	"label": true, "title": true, "text": true, "first": true, "num": true, "oldPrice": true} // (label…num: a híreké és a pontoké)
 
 // partnerKeys a partnerenként kitöltött kulcsok.
 var partnerKeys = []string{"rep.name", "rep.initials", "rep.photo", "rep.region", "rep.phone", "rep.phone.url",
@@ -29,6 +29,9 @@ func KnownKey(k string) bool {
 		if k == p {
 			return true
 		}
+	}
+	if _, ok := PromoThemes[0].colors()[k]; ok {
+		return true
 	}
 	if strings.HasPrefix(k, "item.") {
 		return itemFields[k[5:]]
@@ -66,6 +69,9 @@ func NewTemplate(id, raw string) (*Template, error) {
 	for _, k := range keys {
 		if k == "poll.question" {
 			t.HasPoll = true
+		}
+		if strings.HasPrefix(k, "promo.") {
+			t.HasPromo = true
 		}
 		if strings.HasPrefix(k, "ann.") {
 			t.HasAnn = true

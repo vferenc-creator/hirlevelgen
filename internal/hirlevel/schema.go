@@ -175,7 +175,7 @@ func FieldByKey(key string) *Field {
 func (f *Field) UsedIn(t *Template) bool {
 	news := strings.HasPrefix(f.Key, "news.")
 	if t == nil {
-		return !news && !strings.HasPrefix(f.Key, "ann.")
+		return !news && !strings.HasPrefix(f.Key, "ann.") && !strings.HasPrefix(f.Key, "promo.")
 	}
 	switch {
 	case f.Poll:
@@ -184,6 +184,8 @@ func (f *Field) UsedIn(t *Template) bool {
 		return t.HasNews
 	case strings.HasPrefix(f.Key, "ann."):
 		return t.HasAnn
+	case strings.HasPrefix(f.Key, "promo."):
+		return t.HasPromo
 	case f.Key == "offer.linkParams" || f.Group == "kapcsolo":
 		return true // a hírek linkjeire is érvényes
 	case strings.HasPrefix(f.Key, "offer."):
@@ -209,6 +211,7 @@ var TemplateInfos = []Template{
 	{ID: "v9-kiarusitas", Short: "v9", Name: "Kiárusítás", Desc: "Raktári szállítólevél: beton-szürke lap, figyelmeztető szalag, készletkártyák, bélyegző."},
 	{ID: "v10-hirek", Short: "v10", Name: "Hírek", Desc: "Csak hírek, termékek nélkül: egy kiemelt hír nagy képpel, alatta a többi kártyán. A Sötét lemez stílusában."},
 	{ID: "v11-bejelentes", Short: "v11", Name: "Bejelentés", Desc: "Egyetlen téma nagy főcímmel és egy gombbal; meghívóhoz időpont, helyszín, program. Termékek nélkül."},
+	{ID: "v12-akcio", Short: "v12", Name: "Akció", Desc: "Kampánylevél nagy kedvezménnyel, határidővel, kuponkóddal; választható színvilág (Black Friday, karácsony, tél, tavasz, nyár), termékekkel vagy nélkülük."},
 }
 
 // Partner-változók (a felületen beszúrható tokenek).

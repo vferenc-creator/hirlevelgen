@@ -134,6 +134,7 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 | Fájl | Tartalom |
 |---|---|
 | `news.go` | hírek (v10 sablon): `news.items.<n>.<mező>` kulcsok a közös tartalomban (max. 8, `on` = "1"/"0"/üres), mintahírek, `ValidateNews`, `buildNews`; `Template.HasNews` / `HasOffer` / `Unused` (a sablon által nem használt mezők) vezérli a felületet és az ellenőrzést (`ValidateItems`) |
+| `promo.go` | akció (v12): `promo.*` mezők, `PromoThemes` színvilágok (a kontrasztot teszt ellenőrzi), `ValidatePromo`; `Template.HasPromo`; `Product.OldPrice` a feedből; termék nélkül is küldhető |
 | `announce.go` | bejelentés / meghívó (v11): `ann.*` mezők, pontok (max. 5), `ValidateAnn`, `buildPoints` (az `ann.event` / `ann.points` feltételek is); `Template.HasAnn` |
 | `engine.go`, `convert.go`, `templates.go`, `library.go` | sablonmotor (`{{kulcs}}`, `{{#grid}}`, `{{#if}}`), tervezői sablon → rácsos sablon átalakítás (rács felismerése `<div class="tile"` + MSO elválasztók), `TemplateInfos`, sablontár (beépített + hozzáadott, felülírás, `beepitett-sablonok.rev` → régi felülírók átnevezése `<id>-korabbi`-ra) |
 | `schema.go`, `content.go` | mezők (csoportok, korlátok; rejtett kapcsolók `Group: "kapcsolo"`: `offer.autoLogin`, `assets.keepWebp`, `note.signerRep`), alapértelmezett tartalom, `Normalize` |
@@ -205,8 +206,8 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   Partnerjelentés) 1.4.27-ben kikerült; a kérdés-blokk kezelése hozzáadott sablonokhoz megmaradt
   (`testdata/kerdes-sablon.html`).
 - **Sablontípusok (a felhasználó terve, 2026-12-23, négy külön lépésben, mindegyik végén képeket kér a dizájnról):**
-  1. **Hírek** (`v10-hirek`, 1.4.50) – kész, jóváhagyva; 2. **Bejelentés** (`v11-bejelentes`: egy téma + meghívó) – kész; 3. **Akció**
-  (cserélhető kép / szín: Black Friday, karácsony); 4. **Tájékoztató** (rövid szöveg, köszöntő). Mind a meglévő
+  1. **Hírek** (`v10-hirek`, 1.4.50) – kész, jóváhagyva; 2. **Bejelentés** (`v11-bejelentes`: egy téma + meghívó) – kész; 3. **Akció** (`v12-akcio`,
+  öt színvilág, áthúzott ár) – kész; 4. **Tájékoztató** (rövid szöveg, köszöntő). Mind a meglévő
   alapstílushoz illeszkedik, itt a repóban készül (nem Claude Design), a v1 fejlécével és láblécével. A Word-dokumentáció
   új ábrái a negyedik után, egyszerre készülnek. A dizájnt megnyitható, teljes (önálló) HTML-mintalevélként is küldjük.
   **A típust az Adatok lépés tetején kell kiválasztani** (a felhasználó kérése): `TYPES` / `tplType` / `setType` az
@@ -312,8 +313,8 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
-- **2026-12-23 · 1.4.50 (készül)** – típusválasztó az Adatok lépésben; Hírek (v10) és Bejelentés (v11) sablon, a 3. lépés sablonfüggő, `{{#each}}` blokk a
-  sablonmotorban, termék nélküli küldés; `uitest/scenarios/20-hirek.js`, `21-bejelentes.js`. Dok. 1.7.
+- **2026-12-23 · 1.4.50 (készül)** – típusválasztó az Adatok lépésben; Hírek (v10), Bejelentés (v11) és Akció (v12) sablon, a 3. lépés sablonfüggő, `{{#each}}` blokk a
+  sablonmotorban, termék nélküli küldés; `uitest/scenarios/20-hirek.js`, `21-bejelentes.js`, `22-akcio.js`. Dok. 1.7.
 - **2026-12-23 · 1.4.49** – (a felhasználó döntése: „legyen úgy, ahogy szerinted jobb”) Postmark 5xx-nél nincs
   automatikus újraküldés: a küldés megáll, a köteg bizonytalan; a felhasználó az Ellenőrzés kártyán oldhatja fel
   (`ReleaseUncertain`, naplókód -2, `/api/postmark/log/release`). A kézzel kivett partnerek megmaradnak

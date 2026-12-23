@@ -21,12 +21,14 @@ type Product struct {
 	Name  string `json:"name"`
 	Desc  string `json:"desc"`
 	Price string `json:"price"`
-	Deal  string `json:"deal"`
-	Image string `json:"image"`
-	URL   string `json:"url"`
-	Alt   string `json:"alt,omitempty"`
-	CTA   string `json:"cta,omitempty"`
-	Row   int    `json:"row,omitempty"` // Excel sor (tájékoztató)
+	// OldPrice az akció előtti ár: csak az akciós sablonban látszik, áthúzva.
+	OldPrice string `json:"oldPrice,omitempty"`
+	Deal     string `json:"deal"`
+	Image    string `json:"image"`
+	URL      string `json:"url"`
+	Alt      string `json:"alt,omitempty"`
+	CTA      string `json:"cta,omitempty"`
+	Row      int    `json:"row,omitempty"` // Excel sor (tájékoztató)
 	// Images a cikktörzsben talált képváltozatok (a termékkártyán ezek közül lehet váltani).
 	Images []FeedImage `json:"images,omitempty"`
 	// Feed a cikk és a főterméke a cikktörzsben (a termékkártyán cikkenként főtermékre váltható).
@@ -101,6 +103,9 @@ func DefaultContent(sampleJSON []byte) (Content, []Product, error) {
 		set[k] = v
 	}
 	for k, v := range defaultAnn {
+		set[k] = v
+	}
+	for k, v := range defaultPromo {
 		set[k] = v
 	}
 	for k, v := range set {
@@ -214,6 +219,8 @@ func ImportJSON(data []byte) (Content, []Product, error) {
 			p.Desc = v
 		case "price":
 			p.Price = v
+		case "oldPrice":
+			p.OldPrice = v
 		case "deal":
 			p.Deal = v
 		case "cta":
@@ -249,7 +256,7 @@ func ExportJSON(c Content, products []Product) ([]byte, error) {
 	for i, p := range products {
 		items[strconv.Itoa(i+1)] = map[string]any{
 			"on": p.On, "url": p.URL, "image": p.Image, "imageAlt": p.Alt, "code": p.Code, "name": p.Name,
-			"desc": p.Desc, "price": p.Price, "deal": p.Deal, "cta": p.CTA,
+			"desc": p.Desc, "price": p.Price, "oldPrice": p.OldPrice, "deal": p.Deal, "cta": p.CTA,
 		}
 	}
 	offer, _ := root["offer"].(map[string]any)

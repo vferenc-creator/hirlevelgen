@@ -13,8 +13,9 @@ func TestConvertBuiltins(t *testing.T) {
 			t.Fatal(err)
 		}
 		conv, ci := Convert(string(raw))
-		grid := strings.Contains(string(raw), "{{offer.items.")
-		if ci.Grid != grid || (grid && ci.GridCols != 3) || !ci.Photo || ci.FixedSlots != 0 || len(ci.Notes) > 0 {
+		fixed := strings.Contains(string(raw), "{{offer.items.") // fix téglák, ezeket kell ráccsá alakítani
+		grid := fixed || strings.Contains(string(raw), "{{#grid offer.items:3}}")
+		if ci.Grid != grid || (fixed && ci.GridCols != 3) || !ci.Photo || ci.FixedSlots != 0 || len(ci.Notes) > 0 {
 			t.Errorf("%s: %+v", info.ID, ci)
 		}
 		for _, want := range []string{"{{#grid offer.items:3}}", "{{#if rep.photo}}", "{{#if rep.phone.url}}", "{{#if rep.email.url}}",

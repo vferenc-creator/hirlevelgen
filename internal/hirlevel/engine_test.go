@@ -45,7 +45,13 @@ func sampleRenderDataFile(t *testing.T, file string) *RenderData {
 	items := []map[string]string{}
 	for _, p := range products {
 		items = append(items, map[string]string{"url": p.URL, "image": p.Image, "imageAlt": p.Alt, "code": p.Code,
-			"name": p.Name, "desc": p.Desc, "price": p.Price, "deal": p.Deal, "cta": p.CTA})
+			"name": p.Name, "desc": p.Desc, "price": p.Price, "oldPrice": p.OldPrice, "deal": p.Deal, "cta": p.CTA})
+	}
+	for k, v := range FindPromoTheme(values["promo.theme"]).colors() {
+		values[k] = v
+	}
+	if len(items) > 0 {
+		values["offer.items"] = "1"
 	}
 	d := &RenderData{Values: values, Items: items, Points: buildPoints(values)}
 	if sel := SelectedNews(c); len(sel) > 0 {
@@ -58,7 +64,7 @@ func TestOriginalTemplatesMatchDesignerPreview(t *testing.T) {
 	for _, info := range TemplateInfos {
 		d := sampleRenderDataFor(t, info.ID)
 		src, err := os.ReadFile("testdata/eredeti/" + info.ID + ".html")
-		if err != nil && (info.ID == "v10-hirek" || info.ID == "v11-bejelentes") {
+		if err != nil && (info.ID == "v10-hirek" || info.ID == "v11-bejelentes" || info.ID == "v12-akcio") {
 			continue // nem a tervezőtől jött: a repóban készült, nincs külön eredetije
 		}
 		nodes, _, err := ParseTemplate(lf(src))
@@ -114,6 +120,12 @@ func TestGridVariableCountAndConditionals(t *testing.T) {
 	for _, tpl := range tpls {
 		if !tpl.HasOffer {
 			continue // a híres sablon: news_test.go
+		}
+		if tpl.HasPromo {
+			for k, v := range defaultPromo { // a közös minta nem tartalmazza az akció mezőit
+				base.Values[k] = v
+			}
+			base.Values["promo.code"] = ""
 		}
 		for _, n := range []int{1, 2, 3, 4, 5, 6, 7, 9, 12} {
 			d := &RenderData{Values: map[string]string{}, Items: nil}
