@@ -134,10 +134,11 @@ func Build(c Content, products []Product, p *Partner, tpl *Template, assetsFallb
 
 	values["ann.cta.url"] = AddLogin(AppendParams(values["ann.cta.url"], params), login)
 	values["promo.cta.url"] = AddLogin(AppendParams(values["promo.cta.url"], params), login)
+	values["info.cta.url"] = AddLogin(AppendParams(values["info.cta.url"], params), login)
 	for k, v := range FindPromoTheme(values["promo.theme"]).colors() {
 		values[k] = v
 	}
-	rd := &RenderData{Values: values, Points: buildPoints(values)}
+	rd := &RenderData{Values: values, Points: buildPoints(values), Rows: buildRows(values)}
 	if tpl != nil && tpl.HasNews {
 		rd.News = buildNews(news, values, params, login)
 	}

@@ -73,7 +73,7 @@ var defaultNews = map[string]string{
 
 // completeBlocks a fájlból vagy mentésből jövő tartalom hiányzó hír- és bejelentésmezőit rendezi.
 func (c Content) completeBlocks() Content {
-	return c.completeNews().completeGroup(annGroup, "ann.").completeGroup(promoGroup, "promo.")
+	return c.completeNews().completeGroup(annGroup, "ann.").completeGroup(promoGroup, "promo.").completeGroup(infoGroup, "info.")
 }
 
 // completeNews ha a tartalomban van hír, a hiányzó hírmezőket üresre állítja, hogy ne keveredjenek bele

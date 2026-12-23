@@ -1,0 +1,133 @@
+{
+  "assets": {
+    "base": "../assets"
+  },
+  "meta": {
+    "subject": "Ünnepi nyitvatartás és kiszállítás az év végén",
+    "preheader": "December 24. és január 1. között zárva tartunk: eddig érdemes leadni az utolsó idei rendelést."
+  },
+  "utility": {
+    "label": "Partnertájékoztató",
+    "browserLink": {
+      "text": "Megnyitás böngészőben",
+      "url": "https://energofish.hu/partnerjelentes/2026-10"
+    }
+  },
+  "header": {
+    "title": "Partnertájékoztató",
+    "date": "2026. december"
+  },
+  "cover": {
+    "kicker": "Fontos tudnivaló",
+    "headline": "Ünnepi nyitvatartás és kiszállítás",
+    "standfirst": "Összefoglaltuk, mikor ér el minket az ünnepek alatt, és meddig szállítunk ki még idén."
+  },
+  "note": {
+    "greeting": "Kedves Kovács Péter!",
+    "body": "Az év végén rövid időre bezárunk, hogy januárban újult erővel folytassuk. Kérjük, a rendelését időben adja le, hogy az ünnepi forgalomra biztosan megérkezzen.\nKöszönjük az egész éves együttműködést, és békés ünnepeket kívánunk!",
+    "signer": {
+      "portrait": "../assets/portre-helyettesito.png",
+      "name": "Tóth Gábor",
+      "title": "értékesítési igazgató, Energofish Kft."
+    }
+  },
+  "offer": {
+    "label": "01 / Októberi ajánlat",
+    "badge": "6 tétel · okt. 31-ig",
+    "intro": "A szeptemberi rendelések alapján válogattuk. Az árak ajánlott fogyasztói árak.",
+    "more": {
+      "text": "Teljes őszi ajánlat a B2B webshopban →",
+      "url": "https://b2b.energofish.hu/oszi-ajanlat"
+    }
+  },
+  "poll": {
+    "label": "02 / Egy kérdés",
+    "question": "Melyik kategóriából kérne több újdonságot 2027-re?",
+    "answers": {
+      "1": {
+        "text": "A · Feeder és method",
+        "url": "https://energofish.hu/kerdes/2026-10?valasz=feeder"
+      },
+      "2": {
+        "text": "B · Ragadozós műcsali",
+        "url": "https://energofish.hu/kerdes/2026-10?valasz=ragadozo"
+      },
+      "3": {
+        "text": "C · Pontyos szerelék és bojli",
+        "url": "https://energofish.hu/kerdes/2026-10?valasz=ponty"
+      }
+    },
+    "note": "Egy kattintás, és már rögzítettük is. Az eredményt a novemberi számban közöljük."
+  },
+  "rep": {
+    "label": "Az Ön területi képviselője",
+    "initials": "NA",
+    "name": "Nagy Attila",
+    "region": "Pest és Nógrád megye",
+    "text": "Nagyobb tétel, egyedi árajánlat vagy készletkérdés? Egy munkanapon belül válaszolok.",
+    "phone": {
+      "text": "✆ +36 30 123 4567",
+      "url": "tel:+36301234567"
+    },
+    "email": {
+      "text": "nagy.attila@energofish.hu",
+      "url": "mailto:nagy.attila@energofish.hu"
+    }
+  },
+  "footer": {
+    "company": "Energofish Kft.",
+    "address": "[Székhely címe] · [Cégjegyzékszám] · [Adószám]",
+    "legal": "Ezt a levelet azért kapta, mert az Energofish regisztrált kereskedelmi partnere.",
+    "unsubscribe": {
+      "text": "Leiratkozás",
+      "url": "https://energofish.hu/hirlevel/leiratkozas"
+    },
+    "settings": {
+      "text": "Hírlevél-beállítások",
+      "url": "https://energofish.hu/hirlevel/beallitasok"
+    }
+  },
+  "social": {
+    "facebook": {
+      "url": "https://facebook.com/energofish"
+    },
+    "youtube": {
+      "url": "https://youtube.com/@energofish"
+    },
+    "instagram": {
+      "url": "https://instagram.com/energofish"
+    },
+    "tiktok": {
+      "url": "https://tiktok.com/@energofish"
+    }
+  },
+  "info": {
+    "image": "",
+    "imageAlt": "",
+    "keyLabel": "A legfontosabb",
+    "key": "A december 18-ig leadott rendeléseket még idén kiszállítjuk.",
+    "rowsLabel": "Nyitvatartás az ünnepek alatt",
+    "rows": {
+      "1": {
+        "label": "December 21–22.",
+        "value": "8:00–16:00"
+      },
+      "2": {
+        "label": "December 23.",
+        "value": "8:00–12:00"
+      },
+      "3": {
+        "label": "December 24. – január 1.",
+        "value": "zárva"
+      },
+      "4": {
+        "label": "Január 4-től",
+        "value": "a megszokott rend szerint"
+      }
+    },
+    "cta": {
+      "text": "Rendelés leadása",
+      "url": "https://b2b.energofish.hu/"
+    }
+  }
+}

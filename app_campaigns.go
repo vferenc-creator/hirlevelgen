@@ -63,6 +63,9 @@ func itemsText(t *h.Template, c h.Content, products []h.Product) string {
 	if t != nil && t.HasPromo {
 		out = append(out, "akció")
 	}
+	if t != nil && t.HasInfo {
+		out = append(out, "tájékoztató")
+	}
 	if t != nil && t.HasAnn {
 		out = append(out, "bejelentés")
 	}

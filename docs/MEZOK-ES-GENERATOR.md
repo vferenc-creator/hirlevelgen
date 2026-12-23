@@ -130,6 +130,16 @@ A sablon a híreket egyetlen ismétlődő blokkal írja le; a blokkon belül `{{
 
 A tartalom-fájlban: `news.items.1.title` … `news.items.8.cta`, a hír `on` mezője `"1"` (a levélben) vagy `"0"`. Ha a sablonban nincs `offer.items`, a program nem kér terméket.
 
+### Tájékoztató, köszöntő (csak a v13-tajekoztato típusú sablonban)
+
+| Kulcs | Tartalom |
+|---|---|
+| `info.keyLabel`, `info.key` | a kiemelt keret; üresen elmarad: `{{#if info.key}}` |
+| `info.rowsLabel`, `{{#if info.rows}}` | a táblázat címkéje; igaz, ha van sor |
+| `{{#each info.rows}} … {{/each}}` | a sorok; belül `item.label`, `item.value` (fájlban: `info.rows.1.label` … `info.rows.8.value`) |
+| `info.cta`, `info.cta.url` | gomb |
+| `info.image`, `info.imageAlt` | nem kötelező kép (a `cover.image` itt nem használt) |
+
 ### Akció (csak a v12-akcio típusú sablonban)
 
 | Kulcs | Tartalom |

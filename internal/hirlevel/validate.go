@@ -120,7 +120,7 @@ func ValidateContentFor(c Content, products []Product, tpl *Template, known map[
 
 	for i := range Fields {
 		f := &Fields[i]
-		if !f.UsedIn(tpl) || f.Group == newsItemGroup || f.Group == annGroup || f.Group == promoGroup {
+		if !f.UsedIn(tpl) || f.Group == newsItemGroup || f.Group == annGroup || f.Group == promoGroup || f.Group == infoGroup {
 			continue
 		}
 		v := strings.TrimSpace(c[f.Key])
@@ -209,6 +209,9 @@ func ValidateItems(c Content, products []Product, tpl *Template) []Issue {
 	}
 	if tpl != nil && tpl.HasPromo {
 		out = append(out, ValidatePromo(c)...)
+	}
+	if tpl != nil && tpl.HasInfo {
+		out = append(out, ValidateInfo(c)...)
 	}
 	if tpl != nil && tpl.HasAnn {
 		out = append(out, ValidateAnn(c)...)

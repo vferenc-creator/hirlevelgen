@@ -14,7 +14,7 @@ import (
 //	{{#if kulcs}} … {{else}} … {{/if}}   – feltételes rész (nem üres érték = igaz)
 //	{{#grid offer.items:3}} … {{/grid}}  – terméktégla-rács, a téglán belül {{item.mező}}
 //	{{#each news.items}} … {{/each}}     – a hírek egymás alatt, a híren belül {{item.mező}};
-//	                                       az első hírnél az item.first igaz (ugyanígy: ann.points)
+//	                                       az első hírnél az item.first igaz (ugyanígy: ann.points, info.rows)
 //
 // A rács a téglák közé az Outlook (MSO) táblázat-elválasztókat teszi; a „:3” az egy
 // sorba kerülő téglák száma (elhagyva 3).
@@ -48,6 +48,7 @@ type Template struct {
 	HasOffer   bool     `json:"hasOffer"`             // vannak-e benne termékek
 	HasNews    bool     `json:"hasNews"`              // vannak-e benne hírek
 	HasAnn     bool     `json:"hasAnn"`               // bejelentés / meghívó
+	HasInfo    bool     `json:"hasInfo"`              // tájékoztató / köszöntő
 	HasPromo   bool     `json:"hasPromo"`             // akció: kedvezmény, határidő, színvilág (termék nélkül is küldhető)
 	Unused     []string `json:"unused"`               // a közös tartalom mezői, amelyeket ez a sablon nem használ
 	Builtin    bool     `json:"builtin"`              // a programba épített sablon
@@ -162,6 +163,7 @@ type RenderData struct {
 	Items  []map[string]string // termékek: url, image, imageAlt, code, name, desc, price, deal, cta
 	News   []map[string]string // hírek: label, title, text, image, imageAlt, url, cta, first
 	Points []map[string]string // a bejelentés pontjai: num, title, text, first
+	Rows   []map[string]string // a tájékoztató táblázatának sorai: label, value
 }
 
 func (d *RenderData) lookup(key string, item map[string]string) (string, bool) {
@@ -230,8 +232,11 @@ func renderNodes(b *strings.Builder, nodes []node, d *RenderData, item map[strin
 			}
 		case nodeEach:
 			list := d.News
-			if n.key == annPointsKey {
+			switch n.key {
+			case annPointsKey:
 				list = d.Points
+			case infoRowsKey:
+				list = d.Rows
 			}
 			for _, it := range list {
 				renderNodes(b, n.then, d, it, missing)

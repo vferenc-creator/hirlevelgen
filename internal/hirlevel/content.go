@@ -108,6 +108,9 @@ func DefaultContent(sampleJSON []byte) (Content, []Product, error) {
 	for k, v := range defaultPromo {
 		set[k] = v
 	}
+	for k, v := range defaultInfo {
+		set[k] = v
+	}
 	for k, v := range set {
 		c[k] = v
 	}

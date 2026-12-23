@@ -133,6 +133,9 @@ func validateGroup(c Content, group, ctaKey string, samples map[string]string) (
 		}
 		v, _, _ := Expand(get(f.Key), tokens, f.IsURLKind())
 		if f.IsURLKind() {
+			if f.Kind == "image" && IsLocalAsset(get(f.Key)) {
+				continue
+			}
 			if lvl, msg := checkURL(v, f.Kind); lvl != "" {
 				add(lvl, f.Key, f.Label+": "+msg)
 			}

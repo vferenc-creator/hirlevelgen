@@ -175,7 +175,7 @@ func FieldByKey(key string) *Field {
 func (f *Field) UsedIn(t *Template) bool {
 	news := strings.HasPrefix(f.Key, "news.")
 	if t == nil {
-		return !news && !strings.HasPrefix(f.Key, "ann.") && !strings.HasPrefix(f.Key, "promo.")
+		return !news && !strings.HasPrefix(f.Key, "ann.") && !strings.HasPrefix(f.Key, "promo.") && !strings.HasPrefix(f.Key, "info.")
 	}
 	switch {
 	case f.Poll:
@@ -184,13 +184,15 @@ func (f *Field) UsedIn(t *Template) bool {
 		return t.HasNews
 	case strings.HasPrefix(f.Key, "ann."):
 		return t.HasAnn
+	case strings.HasPrefix(f.Key, "info."):
+		return t.HasInfo
 	case strings.HasPrefix(f.Key, "promo."):
 		return t.HasPromo
 	case f.Key == "offer.linkParams" || f.Group == "kapcsolo":
 		return true // a hírek linkjeire is érvényes
 	case strings.HasPrefix(f.Key, "offer."):
 		return t.HasOffer || slices.Contains(t.Keys, f.Key)
-	case strings.HasPrefix(f.Key, "cover.meta."):
+	case strings.HasPrefix(f.Key, "cover.meta."), t.HasInfo && strings.HasPrefix(f.Key, "cover.image"):
 		return slices.Contains(t.Keys, f.Key)
 	}
 	return true
@@ -212,6 +214,7 @@ var TemplateInfos = []Template{
 	{ID: "v10-hirek", Short: "v10", Name: "Hírek", Desc: "Csak hírek, termékek nélkül: egy kiemelt hír nagy képpel, alatta a többi kártyán. A Sötét lemez stílusában."},
 	{ID: "v11-bejelentes", Short: "v11", Name: "Bejelentés", Desc: "Egyetlen téma nagy főcímmel és egy gombbal; meghívóhoz időpont, helyszín, program. Termékek nélkül."},
 	{ID: "v12-akcio", Short: "v12", Name: "Akció", Desc: "Kampánylevél nagy kedvezménnyel, határidővel, kuponkóddal; választható színvilág (Black Friday, karácsony, tél, tavasz, nyár), termékekkel vagy nélkülük."},
+	{ID: "v13-tajekoztato", Short: "v13", Name: "Tájékoztató", Desc: "Rövid, levélszerű üzenet kiemelt lényeggel és kis táblázattal (pl. nyitvatartás); képpel ünnepi köszöntőnek is. Termékek nélkül."},
 }
 
 // Partner-változók (a felületen beszúrható tokenek).

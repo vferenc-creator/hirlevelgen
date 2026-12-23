@@ -184,6 +184,7 @@ func TestBuildPerPartner(t *testing.T) {
 	}
 	ex := loadDemo(t)
 	c["offer.linkParams"] = "utm_source=hirlevel&utm_campaign={ceg}"
+	c["info.cta"], c["info.cta.url"] = "Tovább", "https://energofish.hu/" // a mintatájékoztatóban nincs link
 	for _, tpl := range tpls {
 		for i := range ex.Partners {
 			p := &ex.Partners[i]
@@ -212,6 +213,8 @@ func TestBuildPerPartner(t *testing.T) {
 				want = "3 hír"
 			} else if tpl.HasPromo {
 				want = "6 tétel"
+			} else if tpl.HasInfo {
+				want = "Minta: december 23." // nincs benne darabszám
 			} else if tpl.HasAnn {
 				want = "Mintapont: mi az újdonság?" // nincs benne darabszám
 			}

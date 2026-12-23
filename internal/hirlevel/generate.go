@@ -447,6 +447,23 @@ func BuildText(d *RenderData, tpl *Template) string {
 		}
 		gap()
 	}
+	if tpl != nil && tpl.HasInfo {
+		if v["info.key"] != "" {
+			line(v["info.keyLabel"]+":", v["info.key"])
+			gap()
+		}
+		if len(d.Rows) > 0 {
+			line(strings.ToUpper(v["info.rowsLabel"]))
+			for _, it := range d.Rows {
+				line(it["label"]+":", it["value"])
+			}
+			gap()
+		}
+		if v["info.cta.url"] != "" {
+			line(v["info.cta"]+":", v["info.cta.url"])
+			gap()
+		}
+	}
 	if tpl != nil && tpl.HasAnn {
 		for _, k := range annEventFields {
 			if v["ann."+k] != "" {

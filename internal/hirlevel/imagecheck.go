@@ -56,7 +56,12 @@ func CollectImageTargets(c Content, products []Product, partners []Partner, tpl 
 		out = append(out, t)
 	}
 	d := Build(c, products, &SamplePartner, tpl, "")
-	add(ImageTarget{URL: d.Values["cover.image"], Where: "Borítókép", Kind: "cover", Key: "cover.image", Index: -1})
+	if tpl != nil && tpl.HasInfo {
+		add(ImageTarget{URL: d.Values["info.image"], Where: "A tájékoztató képe", Kind: "news", Key: "info.image", Index: -1})
+	}
+	if f := FieldByKey("cover.image"); tpl == nil || f.UsedIn(tpl) {
+		add(ImageTarget{URL: d.Values["cover.image"], Where: "Borítókép", Kind: "cover", Key: "cover.image", Index: -1})
+	}
 	add(ImageTarget{URL: d.Values["note.signer.portrait"], Where: "Aláíró portréja", Kind: "portrait", Key: "note.signer.portrait", Index: -1})
 	for i, it := range d.News {
 		add(ImageTarget{URL: it["image"], Where: fmt.Sprintf("%d. hír", i+1), Kind: "news", Key: "news", Index: -1})
