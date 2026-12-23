@@ -314,8 +314,25 @@ function syncSoon(ms = 350) {
   S.syncTimer = setTimeout(syncNow, ms);
 }
 
+// A kézzel kivett partnerek megjegyzése (újraindítás és kampány megnyitása után is kivéve maradnak).
+let selTimer = 0, selSaving = null;
+function selChanged() {
+  clearTimeout(selTimer);
+  selTimer = setTimeout(saveSel, 350);
+}
+function saveSel() {
+  if (!selTimer) return selSaving; // nincs új változás; az úton lévő mentést a hívó megvárhatja
+  clearTimeout(selTimer);
+  selTimer = 0;
+  if (!S.excel) return selSaving;
+  const off = S.excel.partners.filter((_, i) => !S.sel.has(i)).map(p => p.email);
+  selSaving = Promise.resolve(selSaving).then(() => api('/api/b2b/selection', { off })).catch(e => toast('A kijelölés mentése nem sikerült: ' + e.message, 'err'));
+  return selSaving;
+}
+
 async function syncNow() {
   clearTimeout(S.syncTimer);
+  await saveSel();
   S.syncing = api('/api/state', S.state)
     .then(r => {
       if (r && r.issues) setIssues(r.issues);
@@ -637,7 +654,7 @@ function renderPartnerRows() {
     const stEl = st
       ? h('span', { class: 'st ' + (st.level === 'error' ? 'err' : st.level), title: st.msgs.join('\n') }, icon(st.level === 'error' ? 'error' : (st.level === 'warn' ? 'alert' : 'info'), 15))
       : h('span', { class: 'st ok', title: 'Rendben' }, icon('check', 15));
-    const chk = h('input', { type: 'checkbox', checked: S.sel.has(i), onclick: e => e.stopPropagation(), onchange: e => { e.target.checked ? S.sel.add(i) : S.sel.delete(i); updateSelInfo(); tr.classList.toggle('off', !e.target.checked); } });
+    const chk = h('input', { type: 'checkbox', checked: S.sel.has(i), onclick: e => e.stopPropagation(), onchange: e => { e.target.checked ? S.sel.add(i) : S.sel.delete(i); updateSelInfo(); selChanged(); tr.classList.toggle('off', !e.target.checked); } });
     const tr = h('tr', { class: 'row' + (i === S.pv ? ' current' : '') + (S.sel.has(i) ? '' : ' off'), dataset: { i }, onclick: () => setPreviewPartner(i) },
       h('td', { class: 'c-chk' }, chk),
       h('td', { class: 'c-row', text: p.row }),
@@ -668,6 +685,7 @@ function updateSelInfo() {
 
 function selectVisible(on) {
   for (const i of visiblePartners()) on ? S.sel.add(i) : S.sel.delete(i);
+  selChanged();
   renderPartnerRows();
 }
 
@@ -685,7 +703,8 @@ function columnsDetails() {
 
 // keepSel: ugyanannak a halmaznak az újratöltése – akit kézzel kivettek a kijelölésből, kivéve marad.
 function applyExcel(r, quiet, keepSel) {
-  const off = new Set(keepSel && S.excel ? S.excel.partners.filter((_, i) => !S.sel.has(i)).map(p => p.email) : []);
+  const off = new Set(keepSel && S.excel ? S.excel.partners.filter((_, i) => !S.sel.has(i)).map(p => p.email)
+    : r.excel ? (r.excel.off || []).map(i => r.excel.partners[i].email) : []);
   S.sizeResults = null;
   S.excel = normalizeExcel(r.excel || null);
   if (r.products) S.state.products = r.products;
@@ -2066,7 +2085,7 @@ async function renderSend() {
   if (!S.pmMode) S.pmMode = ls('pmMode') || 'validalas';
   if (S.pmCampaign == null) S.pmCampaign = st.campaign || pmDefaultCampaign();
   const campaign = h('input', { class: 'inp', value: S.pmCampaign, spellcheck: false, placeholder: pmDefaultCampaign() });
-  campaign.addEventListener('input', () => { S.pmCampaign = campaign.value; renderSendActions(); });
+  campaign.addEventListener('input', () => { S.pmCampaign = campaign.value; renderSendActions(); renderSendCheck(); });
   const modes = PM_MODES.map(([id, label, desc]) => {
     const off = (id === 'sandbox' && !pm.sandbox.set) || (id !== 'validalas' && id !== 'sandbox' && !pm.live.set);
     const why = id === 'sandbox' && !pm.sandbox.set ? ' (nincs Sandbox token)' : off ? ' (nincs éles token)' : '';
@@ -2286,6 +2305,9 @@ function renderSendCheck() {
       r.images ? h('div', { class: 'pm-kv' }, h('span', { text: 'Képek' }), h('b', { text: r.images.checked ? `${r.images.checked} ellenőrizve` + (r.images.errors.length ? `, ${r.images.errors.length} hibás` : ', mind elérhető') : '–' })) : null),
     pl.errors.length ? h('div', { class: 'note err', style: { marginTop: '14px' } }, icon('error'), h('div', null, h('b', { text: 'Nem küldhető: ' }), h('ul', null, pl.errors.map(e => h('li', { text: e }))))) : null,
     pl.warnings.length ? h('div', { class: 'note warn', style: { marginTop: '10px' } }, icon('alert'), h('div', null, h('ul', null, pl.warnings.map(e => h('li', { text: e }))))) : null,
+    pl.uncertain && !stale ? h('div', { class: 'btn-row', style: { marginTop: '10px' } },
+      h('button', { class: 'btn btn-outline btn-sm', title: 'Csak akkor, ha a Postmark Activity oldalán látod, hogy ezek a levelek nem mentek ki', onclick: () => pmRelease(pl.uncertain) },
+        icon('refresh', 15), `A ${pl.uncertain} bizonytalan levél nem ment ki…`)) : null,
     pl.excluded.length ? h('details', { class: 'pm-excl' }, h('summary', { text: `Kimaradó partnerek és címek (${pl.excluded.length})` }),
       h('table', { class: 'pt' }, h('thead', null, h('tr', null, h('th', { text: 'Sor' }), h('th', { text: 'Partner' }), h('th', { text: 'E-mail' }), h('th', { text: 'Ok' }))),
         h('tbody', null, pl.excluded.slice(0, 500).map(x => h('tr', null, h('td', { text: x.row }), h('td', { text: x.name || '–' }), h('td', { text: x.email }), h('td', { text: x.reason })))))) : null,
@@ -2385,6 +2407,19 @@ async function pmClearLog() {
   const j = S.pmJob;
   if (!j || !await confirmBox('Teszt-napló törlése', `A(z) „${j.campaign}” kampány ${j.modeLabel} módú naplója törlődik, így ugyanazzal a névvel újra küldhetsz ebben a módban. Az éles napló nem változik.`, 'Törlés')) return;
   try { await api('/api/postmark/log/clear', { mode: j.mode, campaign: j.campaign }); toast('A teszt-napló törölve.', 'ok'); } catch (e) { toast(e.message, 'err'); }
+}
+
+// A bizonytalan levelek újraküldhetővé tétele, miután a felhasználó a Postmarkban ellenőrizte őket.
+async function pmRelease(n) {
+  if (!S.pmCheck || S.pmCheck.sig !== pmSig()) { toast('Az ellenőrzés elavult – ellenőrizz újra.', 'warn'); return; }
+  if (!await confirmBox('Bizonytalan levelek újraküldése', `Előbb nézd meg a Postmark › Activity oldalon, hogy a(z) „${(S.pmCampaign || '').trim()}” kampány ${n} bizonytalan levele kiment-e (melyek ezek: a küldési naplóban „bizonytalan”).\n\nCsak akkor folytasd, ha NEM mentek ki – különben ezek a partnerek kétszer kapják meg a levelet.`, 'Nem mentek ki, újraküldhetők', true)) return;
+  try {
+    const r = await api('/api/postmark/log/release', { mode: S.pmMode, campaign: (S.pmCampaign || '').trim() });
+    toast(`${r.released} levél újra küldhető – ellenőrizz, majd küldj.`, 'ok');
+    S.pmCheck = null;
+    renderSendCheck();
+    renderSendActions();
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 async function pmTest(which) {
@@ -4239,7 +4274,8 @@ async function init() {
     if (d.feed) setFeedStatus(d.feed);
     for (const n of d.notices || []) toast(n.text, n.kind, { timeout: 14000 });
     setIssues(d.issues);
-    S.sel = new Set(S.excel ? S.excel.partners.map((_, i) => i) : []);
+    const off = new Set((S.excel && S.excel.off) || []);
+    S.sel = new Set(S.excel ? S.excel.partners.map((_, i) => i).filter(i => !off.has(i)) : []);
     S.pv = S.excel && S.excel.partners.length ? 0 : -1;
     renderTemplateSeg();
     renderData();

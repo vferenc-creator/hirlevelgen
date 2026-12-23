@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -44,6 +46,79 @@ type B2BLoaded struct {
 	Group  string          `json:"group"`
 	Name   string          `json:"name,omitempty"`
 	Filter h.PartnerFilter `json:"filter"`
+	// Off a listában kézzel kivett partnerek (offKey: az e-mail cím kivonata, így partneradat nem kerül
+	// a beállításokba és a kampányfájlba); a halmaz újratöltése után is kivéve maradnak
+	Off []string `json:"off,omitempty"`
+}
+
+func offKey(email string) string {
+	sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(email))))
+	return hex.EncodeToString(sum[:8])
+}
+
+// offLocked a betöltött lista kézzel kivett partnereinek sorszáma (a hívó tartja a zárat).
+func (a *App) offLocked() []int {
+	out := []int{}
+	if a.excel == nil || a.b2bSet.Loaded == nil || len(a.b2bSet.Loaded.Off) == 0 {
+		return out
+	}
+	off := make(map[string]bool, len(a.b2bSet.Loaded.Off))
+	for _, k := range a.b2bSet.Loaded.Off {
+		off[k] = true
+	}
+	for i := range a.excel.Partners {
+		if off[offKey(a.excel.Partners[i].Email)] {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// apiB2BSelection a kézzel kivett partnerek (e-mail címek) megjegyzése a betöltött halmazhoz. Aki most
+// épp nincs a listában (pl. leiratkozott), annak a korábbi kivétele megmarad.
+func (a *App) apiB2BSelection(w http.ResponseWriter, r *http.Request) (any, error) {
+	var req struct {
+		Off []string `json:"off"`
+	}
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	l := a.b2bSet.Loaded
+	if a.excel == nil || l == nil {
+		return map[string]any{"ok": true}, nil
+	}
+	here := make(map[string]bool, len(a.excel.Partners))
+	for i := range a.excel.Partners {
+		here[offKey(a.excel.Partners[i].Email)] = true
+	}
+	next := []string{}
+	for _, k := range l.Off {
+		if !here[k] {
+			next = append(next, k)
+		}
+	}
+	for _, e := range req.Off {
+		if k := offKey(e); here[k] {
+			next = append(next, k)
+		}
+	}
+	cp := *l
+	cp.Off = next
+	a.b2bSet.Loaded = &cp
+	a.scheduleSave()
+	return map[string]any{"ok": true}, nil
+}
+
+// sameSet igaz, ha a betöltött halmaz ugyanaz (célcsoport, név, feltételek).
+func (l *B2BLoaded) sameSet(group, name string, f h.PartnerFilter) bool {
+	if l == nil || l.Group != group || l.Name != name {
+		return false
+	}
+	x, _ := json.Marshal(l.Filter)
+	y, _ := json.Marshal(f)
+	return bytes.Equal(x, y)
 }
 
 const sourcesMagic = "EFSRC1\n"
@@ -635,7 +710,11 @@ func (a *App) loadB2BSet(group string, f h.PartnerFilter, name string, opts *h.B
 	defer a.mu.Unlock()
 	a.excel, a.excelIssue = ex, issues
 	a.b2bSet.Group, a.b2bSet.Filter = group, f
-	a.b2bSet.Loaded = &B2BLoaded{Group: group, Name: name, Filter: f}
+	next := &B2BLoaded{Group: group, Name: name, Filter: f}
+	if old := a.b2bSet.Loaded; old.sameSet(group, name, f) {
+		next.Off = old.Off // ugyanaz a halmaz (frissítés, újraindítás, kampány megnyitása): a kivettek kivéve maradnak
+	}
+	a.b2bSet.Loaded = next
 	a.scheduleSave()
 	return nil
 }

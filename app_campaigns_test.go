@@ -38,6 +38,22 @@ func TestCampaigns(t *testing.T) {
 		t.Fatalf("halmaz: %v", ld)
 	}
 
+	// egy partner kézzel kivéve: a kampány megjegyzi (kivonatként, e-mail cím nélkül)
+	offOf := func() []any {
+		_, ini := call(t, srv, app.token, "/api/init", nil)
+		return ini["excel"].(map[string]any)["off"].([]any)
+	}
+	app.mu.Lock()
+	outMail := app.excel.Partners[1].Email
+	app.mu.Unlock()
+	if len(offOf()) != 0 {
+		t.Error("alapból mindenki kijelölt")
+	}
+	call(t, srv, app.token, "/api/b2b/selection", map[string]any{"off": []string{strings.ToUpper(outMail), "nincs@ilyen.hu"}})
+	if off := offOf(); len(off) != 1 || off[0].(float64) != 1 {
+		t.Fatalf("kivett partner: %v", off)
+	}
+
 	// mentés új kampányként
 	app.mu.Lock()
 	app.state.Content["meta.subject"] = "Őszi ajánlat"
@@ -60,7 +76,7 @@ func TestCampaigns(t *testing.T) {
 		t.Errorf("lista: %v", c0)
 	}
 	raw, _ := os.ReadFile(filepath.Join(dir, "kampanyok", id+".json"))
-	for _, secret := range []string{"leiratkozas.html", "3130303031abab", "bolt1@example.com", "HORGÁSZ CENTRUM"} {
+	for _, secret := range []string{"leiratkozas.html", "3130303031abab", "bolt1@example.com", outMail, "HORGÁSZ CENTRUM"} {
 		if len(raw) == 0 || strings.Contains(string(raw), secret) {
 			t.Errorf("partneradat vagy token a kampányfájlban: %s", secret)
 		}
@@ -106,6 +122,9 @@ func TestCampaigns(t *testing.T) {
 	if app.loadPostmarkSettings().Campaign != "2026-10 ősz" {
 		t.Error("a küldési kampánynév nem állt vissza")
 	}
+	if off := offOf(); len(off) != 1 || off[0].(float64) != 1 {
+		t.Errorf("a kampány megnyitása után a kivett partner: %v", off)
+	}
 	_, ini := call(t, srv, app.token, "/api/init", nil)
 	if ini["campaign"].(map[string]any)["name"] != "Tél 2026 – v2" {
 		t.Errorf("init: %v", ini["campaign"])
@@ -120,6 +139,19 @@ func TestCampaigns(t *testing.T) {
 	flushOnCleanup(t, app2)
 	if app2.campaign != winter {
 		t.Errorf("újraindítás: %q", app2.campaign)
+	}
+	app2.mu.Lock()
+	if off := app2.offLocked(); len(off) != 1 || off[0] != 1 {
+		t.Errorf("újraindítás után a kivett partner: %v", off)
+	}
+	app2.mu.Unlock()
+	if raw, _ := os.ReadFile(filepath.Join(dir, "beallitasok.json")); len(raw) == 0 || strings.Contains(string(raw), outMail) {
+		t.Error("e-mail cím a beállításokban")
+	}
+	// másik halmaz: mindenki kijelölt
+	call(t, srv, app.token, "/api/b2b/load", map[string]any{"group": "B2B_HU", "filter": map[string]any{}, "name": "Mind"})
+	if off := offOf(); len(off) != 0 {
+		t.Errorf("új halmaznál a régi kijelölés: %v", off)
 	}
 
 	// hibás azonosító, törlés

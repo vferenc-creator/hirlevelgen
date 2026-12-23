@@ -280,12 +280,15 @@ func (a *App) apiCampaignOpen(w http.ResponseWriter, r *http.Request) (any, erro
 		notes = append(notes, fmt.Sprintf("A kampány sablonja (%s) ezen a gépen nincs meg, a mostani sablon maradt.", c.Template))
 	}
 	a.excel, a.excelIssue = nil, nil
-	a.b2bSet.Loaded = nil
+	a.b2bSet.Loaded = c.Partners // (a kézzel kivett partnerekkel együtt; lent töltődik be)
 	a.campaign, a.campaignName = c.ID, c.Name
 	a.scheduleSave()
 	a.mu.Unlock()
 	if p := c.Partners; p != nil {
 		if err := a.loadB2BSet(p.Group, p.Filter, p.Name, nil); err != nil {
+			a.mu.Lock()
+			a.b2bSet.Loaded = nil
+			a.mu.Unlock()
 			notes = append(notes, "A partnerhalmaz nem állítható vissza: "+h.MaskSecrets(err.Error())+" Töltsd le a partnertörzset, és válaszd ki újra a halmazt.")
 		}
 	}

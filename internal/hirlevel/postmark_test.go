@@ -3,6 +3,7 @@ package hirlevel
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -174,6 +175,7 @@ func TestBatches(t *testing.T) {
 type mockPostmark struct {
 	mu        sync.Mutex
 	fail503   int // ennyiszer válaszol 503-mal a batch kérésre
+	fail429   int // ennyiszer válaszol 429-cel (túl sok kérés: ilyenkor biztosan nem ment ki semmi)
 	codeFor   map[string]int
 	batches   [][]PostmarkMessage
 	tokens    []string
@@ -203,6 +205,11 @@ func (m *mockPostmark) handler(t *testing.T) http.HandlerFunc {
 		case r.Method == "POST" && r.URL.Path == "/email/batch":
 			if r.Header.Get("Content-Type") != "application/json" {
 				t.Error("hiányzó Content-Type")
+			}
+			if m.fail429 > 0 {
+				m.fail429--
+				w.WriteHeader(429)
+				return
 			}
 			if m.fail503 > 0 {
 				m.fail503--
@@ -269,7 +276,7 @@ func TestPostmarkStreamAndSuppressions(t *testing.T) {
 }
 
 func TestRunSendRetryErrorsAndResume(t *testing.T) {
-	m := &mockPostmark{stream: "Custom", fail503: 2, codeFor: map[string]int{"bolt2@example.com, Masik@Example.com": 412}}
+	m := &mockPostmark{stream: "Custom", fail429: 2, codeFor: map[string]int{"bolt2@example.com, Masik@Example.com": 412}}
 	srv := httptest.NewServer(m.handler(t))
 	defer srv.Close()
 	c, slept := testClient(srv.URL)
@@ -283,7 +290,7 @@ func TestRunSendRetryErrorsAndResume(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 503 kétszer → exponenciális várakozás, majd siker; a 412-es levél hibás
+	// 429 kétszer → exponenciális várakozás, majd siker; a 412-es levél hibás
 	if len(*slept) != 2 || (*slept)[1] != 2*(*slept)[0] {
 		t.Errorf("várakozások: %v", *slept)
 	}
@@ -366,6 +373,41 @@ func TestRunSendBatchRejectedAndUncertain(t *testing.T) {
 		func(p SendProgress) { batches = p.Batch })
 	if err != nil || pr.Done != 500 || len(m3.batches) != 1 {
 		t.Errorf("megszakítás: %+v %v, kötegek: %d", pr, err, len(m3.batches))
+	}
+}
+
+// Szerverhibánál (5xx) a köteg nem megy ki újra magától; a felhasználó ellenőrzése után küldhető.
+func TestRunSendServerErrorStopsAndRelease(t *testing.T) {
+	m := &mockPostmark{stream: "Custom", fail503: 1}
+	srv := httptest.NewServer(m.handler(t))
+	defer srv.Close()
+	c, slept := testClient(srv.URL)
+	in := sendFixture(t)
+	logPath := filepath.Join(t.TempDir(), "a.csv")
+	pr, err := RunSend(context.Background(), c, BuildSendPlan(in).Items, logPath, ModeLive, nil, nil)
+	if !errors.Is(err, ErrPostmarkUncertain) || !strings.Contains(err.Error(), "HTTP 503") || pr.Uncertain != 3 || len(*slept) != 0 || len(m.batches) != 0 {
+		t.Fatalf("szerverhiba: %+v %v, várakozás: %v, kötegek: %d", pr, err, *slept, len(m.batches))
+	}
+	plan := func() *SendPlan { in.Log, _ = LoadSendLog(logPath); return BuildSendPlan(in) }
+	if p := plan(); p.Uncertain != 3 || p.Recipients != 0 {
+		t.Errorf("a bizonytalanok kimennének: %+v", p)
+	}
+	if n, err := ReleaseUncertain(logPath, time.Now()); n != 3 || err != nil {
+		t.Fatalf("feloldás: %d %v", n, err)
+	}
+	p := plan()
+	if p.Uncertain != 0 || p.Recipients != 3 {
+		t.Fatalf("feloldás után: %+v", p)
+	}
+	if pr, err := RunSend(context.Background(), c, p.Items, logPath, ModeLive, nil, nil); err != nil || pr.OK != 3 {
+		t.Fatalf("újraküldés: %+v %v", pr, err)
+	}
+	// a sikeresen elküldöttek nem oldhatók fel
+	if n, _ := ReleaseUncertain(logPath, time.Now()); n != 0 {
+		t.Errorf("elküldött levél feloldva: %d", n)
+	}
+	if p := plan(); p.AlreadySent != 3 || p.Recipients != 0 {
+		t.Errorf("küldés után: %+v", p)
 	}
 }
 

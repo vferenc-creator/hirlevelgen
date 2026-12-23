@@ -97,8 +97,9 @@ func SuppressionReasonHU(r string) string {
 	return r
 }
 
-// ErrPostmarkUncertain: a kérés elment, de a válasz nem érkezett meg – nem tudni, kiment-e a levél.
-var ErrPostmarkUncertain = errors.New("a Postmark-kérés eredménye ismeretlen (a kapcsolat a küldés közben szakadt meg)")
+// ErrPostmarkUncertain: a kérés elment, de a válasz nem érkezett meg, vagy szerverhiba (5xx) jött – nem
+// tudni, kiment-e a levél.
+var ErrPostmarkUncertain = errors.New("a Postmark-kérés eredménye ismeretlen: nem igazolta vissza, hogy a levelek kimentek-e")
 
 // PostmarkError a Postmark által elutasított kérés.
 type PostmarkError struct {
@@ -144,7 +145,7 @@ type PostmarkClient struct {
 	BaseURL string
 	Token   string
 	HTTP    *http.Client
-	Retries int           // 429 és 5xx esetén ennyiszer próbálja újra
+	Retries int           // 429 (lekérdezésnél 5xx is) esetén ennyiszer próbálja újra
 	Backoff time.Duration // az első várakozás (utána duplázódik)
 	Sleep   func(ctx context.Context, d time.Duration) error
 }
@@ -162,8 +163,9 @@ func NewPostmarkClient(token string) *PostmarkClient {
 		}}
 }
 
-// do egy kérés újrapróbálkozással (429, 5xx, illetve ha a kapcsolat létre sem jött).
-// Egy elküldött, de válasz nélkül maradt POST-ot nem ismétel meg: ErrPostmarkUncertain.
+// do egy kérés újrapróbálkozással (429, illetve ha a kapcsolat létre sem jött; lekérdezésnél 5xx is).
+// Egy elküldött, de válasz nélkül maradt vagy szerverhibával végződő POST-ot nem ismétel meg
+// (ErrPostmarkUncertain): a Postmark a hiba ellenére átvehette, és a partner két levelet kapna.
 func (c *PostmarkClient) do(ctx context.Context, method, path string, body []byte) ([]byte, error) {
 	wait := c.Backoff
 	var last error
@@ -207,6 +209,8 @@ func (c *PostmarkClient) do(ctx context.Context, method, path string, body []byt
 				last, retry = fmt.Errorf("a Postmark válasza megszakadt: %s", SafeNetErr(rerr)), true
 			case resp.StatusCode == http.StatusOK:
 				return data, nil
+			case resp.StatusCode >= 500 && method == http.MethodPost:
+				return nil, fmt.Errorf("%w (%v)", ErrPostmarkUncertain, parsePostmarkError(resp.StatusCode, data))
 			case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
 				last, retry = parsePostmarkError(resp.StatusCode, data), true
 				if s, e := strconv.Atoi(resp.Header.Get("Retry-After")); e == nil && s > 0 && s < 120 {
@@ -217,11 +221,6 @@ func (c *PostmarkClient) do(ctx context.Context, method, path string, body []byt
 			}
 		}
 		if !retry || attempt >= c.Retries {
-			var pe *PostmarkError
-			if method == http.MethodPost && errors.As(last, &pe) && pe.Status >= 500 {
-				// a szerverhiba után nem tudni biztosan, mi ment ki
-				return nil, fmt.Errorf("%w: %v", ErrPostmarkUncertain, last)
-			}
 			return nil, last
 		}
 		d := wait

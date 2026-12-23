@@ -104,6 +104,50 @@ module.exports = async ctx => {
     await h.noErrorToasts();
   });
 
+  await runner.step('Kivett partnerek: újraindítás és kampány megnyitása után is kivéve maradnak', async () => {
+    const off = () => page.evaluate(() => S.excel.partners.map((p, i) => (S.sel.has(i) ? null : p.email)).filter(Boolean));
+    const box = i => h.pane('adatok').locator(`#ptBody tr[data-i="${i}"] td.c-chk input`);
+    await h.tab('adatok');
+    h.assert.deepStrictEqual(await off(), []);
+    await box(1).uncheck();
+    await box(3).uncheck();
+    const want = await off();
+    h.assert.strictEqual(want.length, 2);
+    await page.waitForTimeout(600); // a felület 350 ms után küldi a módosítást
+    await ctx.restart();
+    h.assert.deepStrictEqual(await off(), want);
+    await h.tab('adatok');
+    h.assert.strictEqual(await box(1).isChecked(), false);
+    h.assert.strictEqual(await box(2).isChecked(), true);
+    // a pipa után azonnal mentett kampány is a friss kijelölést viszi
+    await box(5).uncheck();
+    const saved = await off();
+    await page.click('#campaignBtn');
+    await page.locator('.modal.camp').getByRole('button', { name: 'Mentés új kampányként…' }).click();
+    await h.modal().locator('input').fill('Kijelölés-próba');
+    await h.modal().locator('input').press('Enter');
+    await h.waitToast(/A kampány elmentve/, 'ok');
+    // (a megnyitott kampánynál nincs Megnyitás gomb: a másolatát nyitjuk meg)
+    await page.locator('.modal.camp').getByRole('button', { name: 'Duplikálás' }).click();
+    await h.modal().locator('input').fill('Kijelölés-másolat');
+    await h.modal().locator('input').press('Enter');
+    await h.waitToast(/Elkészült a másolat/, 'ok');
+    await page.locator('.modal.camp').getByRole('button', { name: 'Kész' }).click();
+    for (const i of [1, 3, 5]) await box(i).check();
+    h.assert.deepStrictEqual(await off(), []);
+    await page.click('#campaignBtn');
+    await page.locator('.modal.camp tr').filter({ hasText: 'Kijelölés-másolat' }).getByRole('button', { name: 'Megnyitás' }).click();
+    await Promise.all([page.waitForEvent('load'), h.modal().getByRole('button', { name: 'Megnyitás' }).click()]);
+    await page.waitForFunction(() => typeof S !== 'undefined' && S.fields && S.excel && document.querySelector('.pane.active'));
+    h.assert.deepStrictEqual(await off(), saved);
+    const dir = path.join(ctx.app.cfg, 'kampanyok');
+    for (const f of fs.readdirSync(dir)) {
+      const raw = fs.readFileSync(path.join(dir, f), 'utf8');
+      for (const e of saved) h.assert.ok(!raw.includes(e), 'e-mail cím a kampányfájlban');
+    }
+    await h.noErrorToasts();
+  });
+
   await runner.step('Forrás törlése: megerősítés után eltűnik, a letöltött partnertörzs megmarad', async () => {
     await page.click('#menuBtn');
     await page.locator('#menu').getByText('Partnertörzs-források (linkek)…').click();

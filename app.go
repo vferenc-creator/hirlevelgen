@@ -365,6 +365,8 @@ func (a *App) routes() http.Handler {
 		"/api/postmark/cancel":          a.apiPostmarkCancel,
 		"/api/postmark/unsubs":          a.apiPostmarkUnsubs,
 		"/api/postmark/log/clear":       a.apiPostmarkLogClear,
+		"/api/postmark/log/release":     a.apiPostmarkLogRelease,
+		"/api/b2b/selection":            a.apiB2BSelection,
 		"/api/postmark/feedback":        a.apiPostmarkFeedback,
 		"/api/ftp/settings":             a.apiFTPSettings,
 		"/api/ftp/settings/save":        a.apiFTPSettingsSave,
@@ -443,6 +445,8 @@ func decode(r *http.Request, v any) error {
 type excelView struct {
 	*h.ExcelData
 	Reps int `json:"reps"`
+	// Off a kézzel kivett (nem kijelölt) partnerek sorszáma
+	Off []int `json:"off"`
 	// Tokens a betöltött partnerlista további változói (Excel-oszlopok, B2B mezők) a felület
 	// változó-listájához.
 	Tokens []h.TokenInfo `json:"tokens"`
@@ -535,7 +539,7 @@ func (a *App) excelViewLocked() *excelView {
 	if cp.Sheets == nil {
 		cp.Sheets = []string{}
 	}
-	return &excelView{ExcelData: &cp, Reps: len(reps), Tokens: extraTokens(&cp)}
+	return &excelView{ExcelData: &cp, Reps: len(reps), Off: a.offLocked(), Tokens: extraTokens(&cp)}
 }
 
 func (a *App) contentIssuesLocked() []h.Issue {

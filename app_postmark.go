@@ -778,6 +778,31 @@ func (a *App) apiPostmarkLogClear(w http.ResponseWriter, r *http.Request) (any, 
 	return map[string]any{"ok": true}, nil
 }
 
+// apiPostmarkLogRelease a kampány bizonytalan leveleinek újraküldhetővé tétele, miután a felhasználó a
+// Postmark Activity oldalán meggyőződött róla, hogy nem mentek ki.
+func (a *App) apiPostmarkLogRelease(w http.ResponseWriter, r *http.Request) (any, error) {
+	var req sendRequest
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	a.mu.Lock()
+	dir := a.state.Output.Dir
+	running := a.sendJob != nil && a.sendJob.isRunning()
+	a.mu.Unlock()
+	if running {
+		return nil, errors.New("küldés közben nem módosítható a napló")
+	}
+	if !h.ValidSendMode(req.Mode) || strings.TrimSpace(dir) == "" || strings.TrimSpace(req.Campaign) == "" {
+		return nil, errors.New("nincs kimeneti mappa vagy kampánynév")
+	}
+	n, err := h.ReleaseUncertain(h.SendLogPath(dir, strings.TrimSpace(req.Campaign), req.Mode), time.Now())
+	if err != nil {
+		return nil, err
+	}
+	log.Printf("Postmark: %d bizonytalan levél újraküldhetővé téve (%s, %s)", n, req.Mode, strings.TrimSpace(req.Campaign))
+	return map[string]any{"released": n}, nil
+}
+
 // apiPostmarkFeedback a Postmark letiltott címei (visszapattanás, spamjelzés, leiratkozás)
 // CSV-be, a betöltött partnerek adataival – az Excel / partnertörzs frissítéséhez.
 func (a *App) apiPostmarkFeedback(w http.ResponseWriter, r *http.Request) (any, error) {

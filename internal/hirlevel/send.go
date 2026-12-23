@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -433,7 +434,7 @@ func BuildSendPlan(in SendInput) *SendPlan {
 		warnf("%d levélnél nincs képviselői e-mail cím: ezeknél a válasz a feladóhoz megy.", plan.NoReplyTo)
 	}
 	if plan.Uncertain > 0 {
-		warnf("%d levél állapota bizonytalan egy korábbi, megszakadt küldésből – ezeket a program nem küldi újra. Nézd meg a Postmark Activity oldalán, megérkeztek-e.", plan.Uncertain)
+		warnf("%d levél állapota bizonytalan egy korábbi, megszakadt küldésből – ezeket a program magától nem küldi újra. Nézd meg a Postmark Activity oldalán, kimentek-e.", plan.Uncertain)
 	}
 	if plan.Recipients == 0 && len(plan.Errors) == 0 {
 		if plan.AlreadySent > 0 {
@@ -489,14 +490,19 @@ const (
 	LogUncertain
 )
 
-// ErrorCodeUncertain a naplóban: a köteg elküldése után megszakadt a kapcsolat.
+// ErrorCodeUncertain a naplóban: a köteg elküldését a Postmark nem igazolta vissza.
 const ErrorCodeUncertain = -1
+
+// ErrorCodeReleased a naplóban: a felhasználó a Postmarkban ellenőrizte, hogy a bizonytalan levél nem
+// ment ki, ezért újra küldhető (lásd ReleaseUncertain).
+const ErrorCodeReleased = -2
 
 var logHeader = []string{"partner_id", "email", "rep_email", "MessageID", "ErrorCode", "Message", "mode", "timestamp"}
 
 // SendLog egy kampány naplója.
 type SendLog struct {
 	Path  string
+	last  map[string]LogRow // kulcs (partner + címzett) → az utolsó bizonytalan sora
 	byPID map[string]int
 	byKey map[string]int
 }
@@ -508,7 +514,7 @@ func SendLogPath(outDir, campaign, mode string) string {
 
 // LoadSendLog beolvassa a naplót (ha még nincs, üres).
 func LoadSendLog(path string) (*SendLog, error) {
-	l := &SendLog{Path: path, byPID: map[string]int{}, byKey: map[string]int{}}
+	l := &SendLog{Path: path, byPID: map[string]int{}, byKey: map[string]int{}, last: map[string]LogRow{}}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return l, nil
@@ -547,9 +553,39 @@ func LoadSendLog(path string) (*SendLog, error) {
 			if st == LogSent || (st == LogUncertain && m.m[m.k] != LogSent) {
 				m.m[m.k] = st
 			}
+			if code == ErrorCodeReleased && m.m[m.k] == LogUncertain {
+				m.m[m.k] = LogNone
+			}
+		}
+		if st == LogUncertain {
+			r := LogRow{PartnerID: row[0], Email: row[1], RepEmail: row[2]}
+			if len(row) > 6 {
+				r.Mode = row[6]
+			}
+			l.last[key] = r
 		}
 	}
 	return l, nil
+}
+
+// ReleaseUncertain a kampány bizonytalan leveleit újraküldhetővé teszi: a napló régi sorai megmaradnak,
+// új sorok kerülnek mögéjük. A sikeresen elküldötteket nem érinti. Visszaadja a feloldott levelek számát.
+func ReleaseUncertain(path string, now time.Time) (int, error) {
+	l, err := LoadSendLog(path)
+	if err != nil {
+		return 0, err
+	}
+	var rows []LogRow
+	for k, r := range l.last {
+		if l.byKey[k] != LogUncertain {
+			continue
+		}
+		r.ErrorCode, r.Time = ErrorCodeReleased, now
+		r.Message = "a felhasználó ellenőrizte: nem ment ki, újra küldhető"
+		rows = append(rows, r)
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].PartnerID+rows[i].Email < rows[j].PartnerID+rows[j].Email })
+	return len(rows), AppendLog(path, rows)
 }
 
 // Status a partner állapota a naplóban. Üres kulccsal a partnerre (éles küldés), egyébként a
@@ -657,7 +693,7 @@ func RunSend(ctx context.Context, c *PostmarkClient, items []SendItem, logPath, 
 			switch {
 			case errors.Is(err, ErrPostmarkUncertain):
 				for _, it := range b {
-					rows = append(rows, row(it, ErrorCodeUncertain, "bizonytalan: a kapcsolat a küldés közben megszakadt – ellenőrizd a Postmark Activity oldalán", ""))
+					rows = append(rows, row(it, ErrorCodeUncertain, "bizonytalan: a Postmark nem igazolta vissza – ellenőrizd a Postmark Activity oldalán", ""))
 				}
 				pr.Uncertain += len(b)
 			case errors.As(err, &pe):

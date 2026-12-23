@@ -21,9 +21,9 @@ const GROUPS = [
     files: ['05-elonezet', '06-ellenorzes', '07-generalas', '08-kuldes', '09-kampanyok', '10-beallitasok', '11-zaras'] },
   { id: 'hibak', lepes: 13, mp: 50, seed: { groups: ['B2B_HU'], products: 4, tab: 'generalas', postmark: true }, files: ['12-hibak', '11-zaras'] },
   { id: 'postmark', lepes: 10, mp: 42, seed: { groups: ['B2B_HU'], products: 2, tab: 'kuldes', postmark: true }, files: ['13-postmark-hibak', '11-zaras'] },
-  { id: 'keptar', lepes: 14, mp: 56, seed: { groups: ['B2B_HU'], products: 1, tab: 'kuldes', postmark: true }, files: ['19-szerverhiba', '14-keptar', '11-zaras'] },
+  { id: 'keptar', lepes: 15, mp: 30, seed: { groups: ['B2B_HU'], products: 1, tab: 'kuldes', postmark: true }, files: ['19-szerverhiba', '14-keptar', '11-zaras'] },
   { id: 'behuzas', lepes: 15, mp: 29, seed: {}, files: ['15-behuzas', '16-halmaz', '11-zaras'] },
-  { id: 'idozites', lepes: 9, mp: 44, seed: { groups: ['B2B_HU'], products: 3, tab: 'kuldes', postmark: true }, files: ['17-idozites', '11-zaras'] },
+  { id: 'idozites', lepes: 10, mp: 50, seed: { groups: ['B2B_HU'], products: 3, tab: 'kuldes', postmark: true }, files: ['17-idozites', '11-zaras'] },
   { id: 'kornyezet', lepes: 15, mp: 50, seed: { groups: ['B2B_HU'], products: 3, tab: 'adatok', postmark: true }, files: ['18-kornyezet', '11-zaras'] },
 ];
 

@@ -2,7 +2,7 @@
 
 Ez a fájl a fejlesztés közös memóriája: minden új Claude-munkamenet ebből indul. Minden lezárt
 feladat után bővítendő (8. fejezet: történet, 9.: tanulságok, 11.: nyitott ügyek).
-Utolsó frissítés: 2026-12-23 (kiadott verzió: **1.4.48**, felhasználói dokumentáció: **v1.5**; helyi kiadás: `release.ps1`).
+Utolsó frissítés: 2026-12-23 (kiadott verzió: **1.4.49**, felhasználói dokumentáció: **v1.6**; helyi kiadás: `release.ps1`).
 
 ---
 
@@ -176,7 +176,7 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   után). Előnézetben és teszt módokban helyettesítő token.
 - **Postmark (1.4):** módok: Validálás (`POSTMARK_API_TEST`) → Sandbox → Belső teszt (`[TESZT]` tárgy) → Éles
   (Custom unsubscribe streamen, címzettszám beírásával). Teszt módokban helyettesítő leiratkozó link. Batch
-  500/köteg, újrapróbálás, „bizonytalan” köteget nem küld újra. CSV-napló a kimeneti mappában
+  500/köteg, újrapróbálás csak 429-nél; megszakadt kapcsolat vagy 5xx: megáll, a „bizonytalan” köteget magától nem küldi újra. CSV-napló a kimeneti mappában
   (`postmark-naplo\<kampány>_<mód>.csv`) = igazságforrás a dupla küldés ellen. Visszajelzések CSV,
   leiratkozó-import, teszt-napló törlés (élesé nem). A Postmark nem tud ütemezni → az app ütemez.
 - **Időzített küldés (1.4.32):** max. 31 nap előre, a tartalom pillanatképe rögzül; a programnak futnia kell.
@@ -303,6 +303,10 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
+- **2026-12-23 · 1.4.49** – (a felhasználó döntése: „legyen úgy, ahogy szerinted jobb”) Postmark 5xx-nél nincs
+  automatikus újraküldés: a küldés megáll, a köteg bizonytalan; a felhasználó az Ellenőrzés kártyán oldhatja fel
+  (`ReleaseUncertain`, naplókód -2, `/api/postmark/log/release`). A kézzel kivett partnerek megmaradnak
+  (`B2BLoaded.Off`: az e-mail cím sha256-kivonata, `/api/b2b/selection`, `excel.off`); más halmaznál törlődik. Dok. 1.6.
 - **2026-12-23 · 1.4.48** – UI-tesztek 145 lépésre, 8 párhuzamos csoportban (`uitest/run.js` `GROUPS`; új
   lépésnél a `lepes` számot is emelni kell); a talált hibák javítva, köztük: a kijelölés e-mail cím szerint
   (`resolveOnly`, `selectedRef`), mert szinkron után a sorszámok elcsúsztak, és kivett partner is levelet
@@ -364,9 +368,6 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   8. Saját nyelvű levél külföldi partnereknek (országonkénti tartalomkészlet).
   (Elkészült: 5. beállítások átvitele – 1.4.42; 2. kampányok és 9. Gmail-levágás – 1.4.44.)
   Új ötlet (2026-12-15): 10. a kampányok bekerülése a `.efbeall` átvitelbe (most nincsenek benne).
-- **Döntésre vár (2026-12-23):** (a) Postmark 5xx hibánál a köteg legfeljebb 5-ször újramegy – ha a Postmark a
-  hiba ellenére átvette, dupla levél lehet; (b) az egyenkénti kijelölés újraindítás / kampánynyitás után nem
-  marad meg (mindenki kijelölt lesz).
 - UI-teszttel nem fedett: titkosított FTP (FTPS), a valódi WebView2 ablak kezelése, kemény leállítás.
 - A Postmark fiók jóváhagyása és a „Manage unsubscribes on your own” (Custom) beállítás az éles küldés
   előfeltétele (a felhasználó oldalán).

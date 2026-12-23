@@ -77,11 +77,11 @@ module.exports = async ctx => {
     await h.toasts();
   });
 
-  await runner.step('Átmeneti szerverhiba (503): a program megvárja, és a küldés befejeződik', async () => {
+  await runner.step('Túl sok kérés (429): a program kivárja, és a küldés befejeződik', async () => {
     await h.send.campaign('atmeneti');
     await h.send.check();
     const before = st.sent.length;
-    st.pmActions.push({ status: 503 });
+    st.pmActions.push({ status: 429 });
     await h.send.start();
     const job = await h.send.done();
     h.assert.ok(/Kész/.test(job) && /Sikeres\s*3/i.test(job), job);
