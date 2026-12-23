@@ -5,10 +5,11 @@
   kiadás (Release) kerül fel. GitHub Actions-perceket nem használ.
 
 .DESCRIPTION
-  Lépések: git-állapot ellenőrzése → verziószám beírása (main.go, build.sh, winres/winres.json) →
-  go vet + go test → Windows-erőforrás (go-winres) → exe fordítása (dist\) → öntesztek (önteszt,
-  élő cikktörzsek, ablak-teszt ékezetes mappából) → [közzététel] verzió-commit, szivárgás-ellenőrzés,
-  push (main + címke), forráskód-zip (git archive), gh release create → elindult Actions-futások leállítása.
+  Lépések: git-állapot ellenőrzése → verziószám beírása → egymás mellett: go vet, egységtesztek, exe
+  fordítása, önteszt, állapotjelentés PDF, ablak-teszt, élő cikktörzsek, felületi tesztek (az első hiba
+  mindent megállít, a naplók: %TEMP%\hirlevelgen-kiadas-<verzió>\naplok) → [közzététel] verzió-commit,
+  szivárgás-ellenőrzés, push (main + címke), forráskód-zip (git archive), gh release create → elindult
+  Actions-futások leállítása.
 
 .EXAMPLE
   ./release.ps1 -NoPublish        # próbafuttatás: minden elkészül, de semmi nem megy fel, a forrás visszaáll
@@ -116,10 +117,12 @@ $work = Join-Path $env:TEMP "hirlevelgen-kiadas-$Version"
 $dist = Join-Path $root 'dist'
 $exe = Join-Path $dist 'EnergofishHirlevel.exe'
 $published = $false
-$goEnvBackup = @{ GOOS = $env:GOOS; GOARCH = $env:GOARCH; CGO_ENABLED = $env:CGO_ENABLED; GOGC = $env:GOGC }
-function Restore-EnvVar([string]$name) {
-    $v = $goEnvBackup[$name]
-    if ($null -eq $v) { Remove-Item "env:$name" -ErrorAction SilentlyContinue } else { Set-Item "env:$name" $v }
+# a commit és a munkakönyvtár tartalma egy sorban: az ellenőrzések alatt nem változhat
+function Get-TreeState {
+    $files = & $Git -c core.quotepath=false ls-files --cached --others --exclude-standard | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
+    $hash = ($files | & $Git hash-object --no-filters --stdin-paths) -join ''
+    if ($LASTEXITCODE -ne 0) { throw 'a munkakönyvtár állapota nem olvasható' }
+    return "$(& $Git rev-parse HEAD) $($files -join '|') $hash"
 }
 
 try {
@@ -129,92 +132,58 @@ try {
     Set-InFile 'winres/winres.json' '(?<=")\d+\.\d+\.\d+\.0(?=")' "$Version.0" 3
     Set-InFile 'winres/winres.json' '(?<=Version": ")\d+\.\d+\.\d+(?=")' $Version 2
 
-    # --- 4. tesztek ---
-    Show-Step 'go vet és egységtesztek'
-    Invoke-Checked $Go @('vet', './...')
-    Invoke-Checked $Go @('test', './...')
-
-    # --- 5. fordítás ---
-    Show-Step 'Windows-erőforrás és exe fordítása'
     Invoke-Checked $Winres @('make', '--in', 'winres/winres.json', '--out', 'rsrc',
         '--product-version', "$Version.0", '--file-version', "$Version.0")
     Remove-Item -Force (Join-Path $root 'rsrc_windows_386.syso') -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force $dist | Out-Null
-    $env:GOOS = 'windows'; $env:GOARCH = 'amd64'; $env:CGO_ENABLED = '0'
-    Invoke-Checked $Go @('build', '-trimpath', '-ldflags', "-s -w -H windowsgui -X main.version=$Version", '-o', $exe, '.')
-    foreach ($k in 'GOOS', 'GOARCH', 'CGO_ENABLED') { Restore-EnvVar $k }
+    Remove-Item -Force $exe -ErrorAction SilentlyContinue   # régi exe-t ne vizsgálhassunk
+    Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force $work | Out-Null
+    $before = Get-TreeState
+
+    # --- 4. fordítás és minden ellenőrzés egymás mellett; az első hiba mindent megállít ---
+    Show-Step 'Fordítás és ellenőrzések (egymás mellett)'
+    . (Join-Path $root 'scripts\lib\parallel.ps1')
+    $q = { param($s) "'" + ($s -replace "'", "''") + "'" }
+    $checkCmd = { param($rest) "& $(& $q (Join-Path $root 'scripts\kiadas-ellenorzes.ps1')) -Exe $(& $q $exe) -Work $(& $q $work) $rest" }
+    $tasks = @(
+        New-Task 'go vet' $root "& $(& $q $Go) vet ./..."
+        New-Task 'egységtesztek' $root "& $(& $q $Go) test ./..."
+        New-Task 'fordítás' $root ("`$env:GOOS = 'windows'; `$env:GOARCH = 'amd64'; `$env:CGO_ENABLED = '0'; " +
+            "& $(& $q $Go) build -trimpath -ldflags '-s -w -H windowsgui -X main.version=$Version' -o $(& $q $exe) .")
+        New-Task 'önteszt' $root (& $checkCmd '-Check onteszt') @('fordítás')
+        New-Task 'állapotjelentés PDF' $root (& $checkCmd '-Check pdf') @('fordítás')
+    )
+    # a két ablak-teszt ugyanazt a WebView2 adatmappát használja: egymás után
+    if (-not $SkipWindowTest) {
+        $tasks += New-Task 'ablak-teszt GOGC=100' $root (& $checkCmd '-Check ablak -Gogc 100') @('fordítás')
+        $tasks += New-Task 'ablak-teszt GOGC=1' $root (& $checkCmd '-Check ablak -Gogc 1') @('ablak-teszt GOGC=100')
+    }
+    if (-not $SkipLiveFeed) {
+        foreach ($c in 'hu', 'at', 'cz', 'sk', 'en', 'ro', 'es') {
+            $tasks += New-Task "élő cikktörzs $c" $root (& $checkCmd "-Check feed -Country $c") @('fordítás')
+        }
+    }
+    if ($env:WEBGALAMB_TOKEN_B2B_HU) {
+        $tasks += New-Task 'élő B2B HU partnertörzs' $root (& $checkCmd '-Check partner') @('fordítás')
+    }
+    # a böngészős tesztek a nehéz (processzorigényes) feladatok után, hogy ne lassuljanak időtúllépésig
+    if (-not $SkipUITest) {
+        $node = Find-Tool 'C:\Github\programok\node22\node.exe' 'node'
+        $tasks += New-Task 'felületi (UI) tesztek' $root (& $checkCmd "-Check ui -Node $(& $q $node)") @('go vet', 'egységtesztek', 'önteszt') 0
+    }
+    $logs = Join-Path $work 'naplok'
+    # (a közös futtató nem szigorú módra készült)
+    $passed = & { Set-StrictMode -Off; Invoke-Tasks $tasks 6 $logs }
+    if (-not $passed) { throw "Az ellenőrzés hibát talált, nincs kiadás. Naplók: $logs" }
+    Get-ChildItem $logs -Filter *.log | Get-Content -Encoding utf8 | Where-Object { $_ -match '^\[FIGYELEM\]|lépés,' } | ForEach-Object { Write-Host "   $_" }
+
     $vi = (Get-Item $exe).VersionInfo
     $pv = '{0}.{1}.{2}' -f $vi.ProductMajorPart, $vi.ProductMinorPart, $vi.ProductBuildPart
     $fv = '{0}.{1}.{2}' -f $vi.FileMajorPart, $vi.FileMinorPart, $vi.FileBuildPart
     if ($pv -ne $Version -or $fv -ne $Version) { throw "Az exe verziója nem egyezik: termék=$pv, fájl=$fv, várt=$Version" }
+    if ((Get-TreeState) -ne $before) { throw 'A forrás megváltozott az ellenőrzések közben – nincs kiadás, futtasd újra.' }
     Write-Host "Kész: $exe ($([math]::Round((Get-Item $exe).Length / 1MB, 1)) MB, verzió $pv)"
-
-    # --- 6. öntesztek ---
-    Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Force $work | Out-Null
-    function Invoke-App([string]$name, [string[]]$appArgs, [string]$cfg, [int]$timeoutSec = 300,
-                        [string]$exePath = $exe, [string]$workDir = $root, [int]$logLines = 12) {
-        $p = Start-Process -FilePath $exePath -ArgumentList ($appArgs + @('-beallitasok', "`"$cfg`"")) -WorkingDirectory $workDir -PassThru
-        $null = $p.Handle   # nélküle az ExitCode üres maradhat
-        if (-not $p.WaitForExit($timeoutSec * 1000)) { $p.Kill(); throw "${name}: időtúllépés ($timeoutSec s)" }
-        Get-Content (Join-Path $cfg 'naplo.txt') -ErrorAction SilentlyContinue | Select-Object -Last $logLines | ForEach-Object { Write-Host "   $_" }
-        return $p.ExitCode
-    }
-
-    Show-Step 'Önteszt (minden beépített sablon, 21 partner, EML)'
-    $rc = Invoke-App 'önteszt' @('-onteszt') (Join-Path $work 'cfg-onteszt')
-    if ($rc -ne 0) { throw "önteszt hiba: $rc" }
-
-    Show-Step 'Állapot-ellenőrzés PDF-be (a beépített Edge-dzsel, ablakos programként)'
-    $pdf = Join-Path $work 'allapot-proba.pdf'
-    $rc = Invoke-App 'pdf-teszt' @('-pdfteszt', $pdf) (Join-Path $work 'cfg-pdf') 300 -logLines 2
-    if ($rc -ne 0 -or -not (Test-Path $pdf)) { throw "pdf-teszt hiba: $rc" }
-    Write-Host "   PDF: $([math]::Round((Get-Item $pdf).Length / 1KB)) KB"
-
-    if (-not $SkipLiveFeed) {
-        Show-Step 'Élő cikktörzsek (energofish.hu) – hiba esetén csak figyelmeztet'
-        foreach ($c in 'hu', 'at', 'cz', 'sk', 'en', 'ro', 'es') {
-            $feed = "https://energofish.hu/listak/feeds/wholesale/termekadatok_$c.xml"
-            try {
-                $rc = Invoke-App "cikktörzs $c" @('-feedteszt', '-feed', $feed) (Join-Path $work "cfg-feed-$c") 600 -logLines 3
-                if ($rc -ne 0) { Show-Warn "cikktörzs-teszt ($c): kilépési kód $rc" } else { Write-Host "   $c rendben" }
-            } catch { Show-Warn "cikktörzs-teszt ($c): $_" }
-        }
-    }
-
-    if ($env:WEBGALAMB_TOKEN_B2B_HU) {
-        Show-Step 'Élő B2B HU partnertörzs (csak darabszám) – hiba esetén csak figyelmeztet'
-        try {
-            $rc = Invoke-App 'partnertörzs' @('-partnerteszt', 'B2B_HU') (Join-Path $work 'cfg-b2b') 300
-            if ($rc -ne 0) { Show-Warn "partnertörzs-teszt: kilépési kód $rc" }
-        } catch { Show-Warn "partnertörzs-teszt: $_" }
-    }
-
-    if (-not $SkipWindowTest) {
-        Show-Step 'Ablak-teszt (WebView2) ékezetes mappából, normál és agresszív szemétgyűjtéssel'
-        foreach ($gogc in '100', '1') {
-            $dir = Join-Path $work "hírlevél próba $gogc\Program 1.3"
-            New-Item -ItemType Directory -Force $dir | Out-Null
-            Copy-Item $exe $dir
-            $env:GOGC = $gogc
-            try {
-                $rc = Invoke-App "ablak-teszt GOGC=$gogc" @('-fustteszt') (Join-Path $work "cfg-ablak-$gogc") 120 `
-                    -exePath (Join-Path $dir 'EnergofishHirlevel.exe') -workDir $dir -logLines 4
-            } finally { Restore-EnvVar 'GOGC' }
-            $extra = @(Get-ChildItem $dir -Directory)
-            if ($extra.Count) { throw "GOGC=${gogc}: a program mappájában mappa keletkezett: $($extra.Name -join ', ')" }
-            if ($rc -ne 0) { throw "GOGC=${gogc}: ablak-teszt hiba: $rc" }
-            Write-Host "   GOGC=$gogc rendben, a program mappája tiszta"
-        }
-    }
-
-    if (-not $SkipUITest) {
-        Show-Step 'Felületi (UI) tesztek: a program végigkattintva, hamis külső szolgáltatásokkal'
-        $node = Find-Tool 'C:\Github\programok\node22\node.exe' 'node'
-        $uiOut = Join-Path $work 'uiteszt'
-        & $node (Join-Path $root 'uitest\run.js') $exe $uiOut | Where-Object { $_ -match '^(HIBA|\s{5})|lépés,' } | ForEach-Object { "   $_" }
-        if ($LASTEXITCODE -ne 0) { throw "UI-teszt hiba – részletek és képernyőképek: $uiOut" }
-    }
 
     if ($NoPublish) {
         Show-Step 'Próbafuttatás vége'
@@ -279,7 +248,6 @@ Commit: $sha
     Write-Host "Kiadva: $tag – $(& $Gh release view $tag --json url --jq .url)"
 }
 finally {
-    foreach ($k in @($goEnvBackup.Keys)) { Restore-EnvVar $k }
     if (-not $published) {
         foreach ($f in $versionFiles) { [IO.File]::WriteAllBytes((Join-Path $root $f), $backup[$f]) }
         Remove-Item -Force (Join-Path $root 'rsrc_windows_386.syso') -ErrorAction SilentlyContinue

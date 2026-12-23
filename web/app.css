@@ -50,10 +50,10 @@ svg.ic{flex:none;display:inline-block;vertical-align:middle;stroke:currentColor;
 .step .badge.ok{background:#3E9B63;color:#fff}
 .step.active .badge{background:var(--ink);color:#fff}
 .step.active .badge.err{background:#B3261E}
-.top-actions{display:flex;align-items:center;gap:8px;flex:none}
-.icon-btn{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#fff;display:grid;place-items:center;cursor:pointer}
+.top-actions{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
+.icon-btn{flex:none;width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#fff;display:grid;place-items:center;cursor:pointer}
 .icon-btn:hover{background:rgba(255,255,255,.12)}
-.camp-btn{height:38px;max-width:260px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#fff;display:flex;align-items:center;gap:8px;cursor:pointer;font:inherit;font-size:13px}
+.camp-btn{height:38px;max-width:260px;min-width:42px;flex:0 1 auto;overflow:hidden;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#fff;display:flex;align-items:center;gap:8px;cursor:pointer;font:inherit;font-size:13px}
 .camp-btn:hover{background:rgba(255,255,255,.12)}
 .camp-btn .camp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .camp-btn .camp-name.unsaved{opacity:.7;font-style:italic}
@@ -382,6 +382,7 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
 @keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .modal-bg{position:fixed;inset:0;background:rgba(26,23,30,.55);display:grid;place-items:center;z-index:200;animation:fade .15s}
 .modal{background:#fff;border-radius:16px;max-width:460px;width:calc(100% - 40px);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+.modal:focus{outline:none}
 .modal .mh{background:var(--ink);color:#fff;padding:16px 20px;font-weight:800;font-size:16px;border-bottom:4px solid var(--orange)}
 .modal .mb{padding:18px 20px;color:var(--graphite)}
 .modal .mf{padding:0 20px 18px;display:flex;justify-content:flex-end;gap:8px}
@@ -395,6 +396,8 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
   .step .lbl{display:none}
   .step{padding:7px 8px}
   .brand-sub{display:none}
+  .topbar{gap:14px;padding:0 14px}
+  .steps{flex:none}
 }
 @media (max-width:1060px){
   .layout{grid-template-columns:1fr}
@@ -408,7 +411,10 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
   .cols-grid,.tpl-cards{grid-template-columns:1fr}
   .fields{grid-template-columns:1fr}
   .field.half{grid-column:span 2}
-  .brand-title{display:none}
+  .brand-title,.camp-btn .camp-name{display:none}
+  .topbar{gap:8px;padding:0 8px}
+  .steps{gap:0;padding:2px}
+  .step{padding:5px;gap:4px}
 }
 
 /* sablonkezelő */
@@ -569,7 +575,7 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
 .ps-sync .dot.ok{background:var(--ok)}
 .ps-body{flex:1;min-height:0;display:grid;grid-template-columns:340px minmax(0,1fr)}
 .ps-left{border-right:1px solid var(--line);overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:#FAFAFA}
-.ps-right{overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.ps-right{overflow:auto;display:flex;flex-direction:column;min-width:0}
 .ps-presets{display:flex;gap:4px;align-items:center}
 .ps-presets select{flex:1;min-width:0;padding:7px 10px}
 .ps-searchrow .inp{padding:8px 12px}
@@ -629,7 +635,7 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
 .ps-tabs{display:flex;gap:4px;padding:0 20px;border-bottom:1px solid var(--line);flex:none;flex-wrap:wrap}
 .ps-tabs button{border:0;background:none;padding:8px 10px;font:inherit;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
 .ps-tabs button.on{color:var(--ink);border-bottom-color:var(--orange)}
-.ps-table{flex:1;overflow:auto;min-height:0;padding:0 8px}
+.ps-table{flex:1 0 180px;overflow:auto;padding:0 8px}
 .ps-table .pt td{vertical-align:top;padding-top:8px;padding-bottom:8px}
 .ps-table .pt td .pill{font-size:10px;padding:1px 7px;margin:0 4px 2px 0;display:inline-block}
 .ps-table .c-act{width:40px;text-align:right}
@@ -659,7 +665,8 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
 .rep-who .rep-st.warn{color:#9A5B00}
 .rep-who{min-width:0;line-height:18px}
 .rep-who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:900px){.ps-body{grid-template-columns:1fr}.ps-left{max-height:40vh;border-right:0;border-bottom:1px solid var(--line)}.src-row{grid-template-columns:1fr}}
+/* keskeny ablak: a szűrők és a lista egymás alatt, együtt görgetve */
+@media (max-width:900px){.ps-body{display:block;overflow:auto}.ps-left{max-height:40vh;border-right:0;border-bottom:1px solid var(--line)}.ps-right,.ps-table{overflow:visible}.src-row{grid-template-columns:1fr}}
 .file-sum{font-size:12px;color:var(--rust);font-weight:600;line-height:17px;margin:2px 0}
 .modal.wide .mb{max-height:calc(100vh - 170px);overflow:auto}
 

@@ -331,8 +331,10 @@ type sendRequest struct {
 	Mode     string `json:"mode"`
 	Campaign string `json:"campaign"`
 	Only     []int  `json:"only"`
-	SkipSync bool   `json:"skipSync"`
-	Confirm  int    `json:"confirm"`
+	// Emails az Only sorszámaihoz tartozó címek, ahogy a felület látja őket (lásd resolveOnly)
+	Emails   []string `json:"emails"`
+	SkipSync bool     `json:"skipSync"`
+	Confirm  int      `json:"confirm"`
 	// snap: időzített küldésnél a beütemezéskor rögzített tartalom, termékek és sablon
 	snap *sendSchedule
 }
@@ -349,6 +351,37 @@ type sendPrep struct {
 	partners   []h.Partner
 	only       []int
 	tpl        *h.Template
+}
+
+// resolveOnly a felület kijelölését a program mostani listájára fordítja. A partnertörzs frissítése
+// (küldés, generálás, időzített küldés) a program listáját újraépíti; ha a felület még a régi listát
+// mutatja, a sorszámok elcsúsznának, és a kijelölésből kivett partner is levelet kapna. Ezért a sorszám
+// csak akkor érvényes, ha a cím is egyezik, különben a cím dönt; aki már nincs a listában, kimarad.
+func (a *App) resolveOnly(only []int, emails []string) []int {
+	if len(emails) != len(only) {
+		return only
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	list := a.partners()
+	var byEmail map[string]int
+	out := make([]int, 0, len(only))
+	for k, i := range only {
+		if i >= 0 && i < len(list) && list[i].Email == emails[k] {
+			out = append(out, i)
+			continue
+		}
+		if byEmail == nil {
+			byEmail = make(map[string]int, len(list))
+			for j := range list {
+				byEmail[list[j].Email] = j
+			}
+		}
+		if j, ok := byEmail[emails[k]]; ok {
+			out = append(out, j)
+		}
+	}
+	return out
 }
 
 // prepareSend összeállítja a küldést: (B2B esetén) frissíti a partnertörzset, lekéri a stream
@@ -516,6 +549,7 @@ func (a *App) apiPostmarkCheck(w http.ResponseWriter, r *http.Request) (any, err
 	if err := decode(r, &req); err != nil {
 		return nil, err
 	}
+	req.Only = a.resolveOnly(req.Only, req.Emails)
 	prep, extra, early, err := a.preflight(r.Context(), req, true)
 	if err != nil || early != nil {
 		return early, err
@@ -596,6 +630,7 @@ func (a *App) apiPostmarkSend(w http.ResponseWriter, r *http.Request) (any, erro
 	if running {
 		return nil, errors.New("már fut egy küldés")
 	}
+	req.Only = a.resolveOnly(req.Only, req.Emails)
 	// élesen küldés előtt is frissül a partnertörzs
 	prep, early, err := a.prepareSend(r.Context(), req, req.Mode == h.ModeLive)
 	if err != nil || early != nil {

@@ -1318,3 +1318,38 @@ func TestActiveFeedCountry(t *testing.T) {
 		t.Error("tárolók")
 	}
 }
+
+// A felület a sorszámok mellé a címeket is küldi: ha a program listája közben frissült (elcsúsztak a
+// sorszámok), a cím dönt – a kijelölésből kivett partner nem kerülhet vissza.
+func TestResolveOnly(t *testing.T) {
+	a := &App{excel: &h.ExcelData{Partners: []h.Partner{{Email: "a@example.com"}, {Email: "c@example.com"}, {Email: "d@example.com"}}}}
+	// a felület még az a, b, c, d listát mutatja, és a „c” ki van véve; a „b” közben leiratkozott
+	got := a.resolveOnly([]int{0, 1, 3}, []string{"a@example.com", "b@example.com", "d@example.com"})
+	if len(got) != 2 || got[0] != 0 || got[1] != 2 {
+		t.Errorf("elcsúszott lista: %v", got)
+	}
+	if got := a.resolveOnly([]int{0, 2}, []string{"a@example.com", "d@example.com"}); len(got) != 2 || got[1] != 2 {
+		t.Errorf("változatlan lista: %v", got)
+	}
+	if got := a.resolveOnly([]int{1, 2}, nil); len(got) != 2 || got[0] != 1 {
+		t.Errorf("címek nélkül a sorszámok érvényesek: %v", got)
+	}
+}
+
+// A program indulásakor a régen lejárt időzítés azonnal „elmaradt”, nem várakozik az első ütemező-körig.
+func TestScheduleMissedAtStart(t *testing.T) {
+	for _, c := range []struct {
+		ago  time.Duration
+		want string
+	}{{time.Hour, schedMissed}, {-time.Hour, schedWaiting}, {5 * time.Minute, schedWaiting}} {
+		a := &App{configDir: t.TempDir(), quit: make(chan struct{})}
+		if err := a.saveSchedule(&sendSchedule{At: time.Now().Add(-c.ago), Mode: h.ModeInternal, Status: schedWaiting}); err != nil {
+			t.Fatal(err)
+		}
+		a.StartScheduler()
+		if s := a.loadSchedule(); s == nil || s.Status != c.want {
+			t.Errorf("%v: %+v, várt: %s", c.ago, s, c.want)
+		}
+		a.Quit()
+	}
+}

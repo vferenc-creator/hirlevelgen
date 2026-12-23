@@ -139,6 +139,7 @@ func (a *App) apiSchedule(w http.ResponseWriter, r *http.Request) (any, error) {
 	if s := a.loadSchedule(); s != nil && (s.Status == schedWaiting || s.Status == schedRunning) {
 		return nil, fmt.Errorf("már van időzített küldés (%s) – előbb töröld", s.At.Local().Format("2006.01.02. 15:04"))
 	}
+	req.Only = a.resolveOnly(req.Only, req.Emails)
 	prep, _, err := a.prepareSend(r.Context(), req.sendRequest, false) // a felület épp most ellenőrzött
 	if err != nil {
 		return nil, err
@@ -190,6 +191,11 @@ func (a *App) StartScheduler() {
 			s.Status, s.Message, s.Finished = schedFailed, "A program az időzített küldés közben leállt. A küldési napló alapján ugyanazzal a kampánynévvel újraindítva csak a hiányzó levelek mennek ki.", time.Now()
 			_ = a.saveSchedule(s)
 		}
+		if s.Status == schedWaiting && time.Since(s.At) > scheduleGrace {
+			a.schedMu.Lock()
+			a.markMissed(s, time.Now()) // induláskor rögtön: a felület ne egy elmúlt időpontot írjon ki várakozónak
+			a.schedMu.Unlock()
+		}
 		keepAwake(s.Status == schedWaiting)
 	}
 	go func() {
@@ -207,6 +213,14 @@ func (a *App) StartScheduler() {
 	}()
 }
 
+// markMissed elmaradtnak jelöli a lejárt időzítést (a hívó tartja a schedMu-t).
+func (a *App) markMissed(s *sendSchedule, now time.Time) {
+	s.Status, s.Finished = schedMissed, now
+	s.Message = fmt.Sprintf("A program nem futott (vagy a gép aludt) a megadott időpontban (%s), ezért a küldés nem indult el. Ellenőrizz újra, és küldd ki vagy ütemezd újra.", s.At.Local().Format("2006.01.02. 15:04"))
+	_ = a.saveSchedule(s)
+	log.Printf("időzített küldés elmaradt: %s", s.At.Local().Format("2006-01-02 15:04"))
+}
+
 // schedTick: ha esedékes a várakozó időzítés, elindítja (a háttérben).
 func (a *App) schedTick(now time.Time) {
 	a.schedMu.Lock()
@@ -216,10 +230,7 @@ func (a *App) schedTick(now time.Time) {
 		return
 	}
 	if now.Sub(s.At) > scheduleGrace {
-		s.Status, s.Finished = schedMissed, now
-		s.Message = fmt.Sprintf("A program nem futott (vagy a gép aludt) a megadott időpontban (%s), ezért a küldés nem indult el. Ellenőrizz újra, és küldd ki vagy ütemezd újra.", s.At.Local().Format("2006.01.02. 15:04"))
-		_ = a.saveSchedule(s)
-		log.Printf("időzített küldés elmaradt: %s", s.At.Local().Format("2006-01-02 15:04"))
+		a.markMissed(s, now)
 		return
 	}
 	a.mu.Lock()

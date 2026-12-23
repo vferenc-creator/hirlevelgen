@@ -685,11 +685,13 @@ func (a *App) apiImagesCheck(w http.ResponseWriter, r *http.Request) (any, error
 // A kampány linkparaméterei (UTM) a Postmark-beállításokból jönnek, mert a küldött levélben is ott vannak.
 func (a *App) apiMailSize(w http.ResponseWriter, r *http.Request) (any, error) {
 	var req struct {
-		Only []int `json:"only"`
+		Only   []int    `json:"only"`
+		Emails []string `json:"emails"`
 	}
 	if err := decode(r, &req); err != nil {
 		return nil, err
 	}
+	req.Only = a.resolveOnly(req.Only, req.Emails)
 	pm := a.loadPostmarkSettings()
 	params := h.CampaignUTM(pm.UTM, firstNonEmptyStr(pm.Campaign, "kampany"))
 	a.mu.Lock()
@@ -746,10 +748,12 @@ func (a *App) apiOutputBrowse(w http.ResponseWriter, r *http.Request) (any, erro
 
 func (a *App) apiGenerate(w http.ResponseWriter, r *http.Request) (any, error) {
 	var req struct {
-		Only     []int `json:"only"`
-		SkipSync bool  `json:"skipSync"` // a partnertörzs frissítése sikertelen volt, a felhasználó mégis kéri
+		Only     []int    `json:"only"`
+		Emails   []string `json:"emails"`   // a sorszámokhoz tartozó címek (lásd resolveOnly)
+		SkipSync bool     `json:"skipSync"` // a partnertörzs frissítése sikertelen volt, a felhasználó mégis kéri
 	}
 	_ = decode(r, &req)
+	req.Only = a.resolveOnly(req.Only, req.Emails)
 	// B2B partnertörzs: küldés előtt kötelező frissítés (a leiratkozottak kimaradnak)
 	var syncInfo map[string]any
 	if a.excelIsB2B() && !req.SkipSync && len(req.Only) > 0 {

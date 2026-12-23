@@ -2,7 +2,7 @@
 
 Ez a fájl a fejlesztés közös memóriája: minden új Claude-munkamenet ebből indul. Minden lezárt
 feladat után bővítendő (8. fejezet: történet, 9.: tanulságok, 11.: nyitott ügyek).
-Utolsó frissítés: 2026-12-15 (kiadott verzió: **1.4.44**, felhasználói dokumentáció: **v1.3**; helyi kiadás: `release.ps1`).
+Utolsó frissítés: 2026-12-23 (kiadott verzió: **1.4.48**, felhasználói dokumentáció: **v1.5**; helyi kiadás: `release.ps1`).
 
 ---
 
@@ -83,10 +83,12 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 - **Fordítás:** `./build.sh <verzió>` (Git Bash; Linuxról is fordít Windowsra), `go test ./...`, fejlesztés:
   `go run . -bongeszo`. A `dist/` nincs a gitben (`.gitignore`).
 - **Helyi kiadás – `release.ps1`:** git-állapot (main, tiszta, nincs lemaradás az origin/main-hez) →
-  verzió beírása → `go vet` + `go test` → go-winres + exe (`dist\`, a fájlverzió ellenőrzésével) → önteszt,
-  batch, élő cikktörzsek (7 ország, csak figyelmeztet; `-SkipLiveFeed`), B2B HU partnertörzs (ha a
-  `WEBGALAMB_TOKEN_B2B_HU` környezeti változó be van állítva), WebView2 ablak-teszt ékezetes mappából GOGC=100/1
-  (`-SkipWindowTest`) → jóváhagyás → „Kiadás <verzió>” commit → szivárgás-ellenőrzés (`origin/main..HEAD`) →
+  verzió beírása → **egymás mellett** (`scripts/lib/parallel.ps1`, a feladatok: `scripts/kiadas-ellenorzes.ps1`):
+  `go vet`, `go test`, exe (`dist\`), önteszt, állapotjelentés PDF, élő cikktörzsek (7 ország, csak figyelmeztet;
+  `-SkipLiveFeed`), B2B HU partnertörzs (ha a `WEBGALAMB_TOKEN_B2B_HU` környezeti változó be van állítva),
+  WebView2 ablak-teszt ékezetes mappából GOGC=100/1 (`-SkipWindowTest`), felületi tesztek (`-SkipUITest`) – az
+  első hiba mindent megállít, naplók: `%TEMP%\hirlevelgen-kiadas-<verzió>\naplok`; a forrás közben nem változhat →
+  fájlverzió ellenőrzése → jóváhagyás → „Kiadás <verzió>” commit → szivárgás-ellenőrzés (`origin/main..HEAD`) →
   push main + címke → forráskód-zip (`git archive`) → `gh release create` → nem kért Actions-futás leállítása.
   Próbafuttatásnál (`-NoPublish`) a verziófájlok visszaállnak.
 - **CI (csak kézi indításra, `workflow_dispatch`):** `.github/workflows/windows-build.yml` (Windows runner),
@@ -301,6 +303,11 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
+- **2026-12-23 · 1.4.48** – UI-tesztek 145 lépésre, 8 párhuzamos csoportban (`uitest/run.js` `GROUPS`; új
+  lépésnél a `lepes` számot is emelni kell); a talált hibák javítva, köztük: a kijelölés e-mail cím szerint
+  (`resolveOnly`, `selectedRef`), mert szinkron után a sorszámok elcsúsztak, és kivett partner is levelet
+  kaphatott. Ablakok közös kezelése: `openModal` / `onBackdrop` / `single` (app.js) – új ablaknál ezeket kell
+  használni. A `release.ps1` párhuzamos.
 - **2026-12-15 · 1.4.47** – felületi tesztek (`uitest/`, Playwright, hamis szolgáltatások, ~70 lépés; a
   `release.ps1` futtatja); a tesztek által talált hiba: a küldés előtti ellenőrzés `images.errors` null →
   JS-hiba a felületen (javítva + Go-teszt). Tesztkapcsoló: `EF_UITESZT_VALASZTO` (fájlválasztók válasza,
@@ -357,5 +364,9 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   8. Saját nyelvű levél külföldi partnereknek (országonkénti tartalomkészlet).
   (Elkészült: 5. beállítások átvitele – 1.4.42; 2. kampányok és 9. Gmail-levágás – 1.4.44.)
   Új ötlet (2026-12-15): 10. a kampányok bekerülése a `.efbeall` átvitelbe (most nincsenek benne).
+- **Döntésre vár (2026-12-23):** (a) Postmark 5xx hibánál a köteg legfeljebb 5-ször újramegy – ha a Postmark a
+  hiba ellenére átvette, dupla levél lehet; (b) az egyenkénti kijelölés újraindítás / kampánynyitás után nem
+  marad meg (mindenki kijelölt lesz).
+- UI-teszttel nem fedett: titkosított FTP (FTPS), a valódi WebView2 ablak kezelése, kemény leállítás.
 - A Postmark fiók jóváhagyása és a „Manage unsubscribes on your own” (Custom) beállítás az éles küldés
   előfeltétele (a felhasználó oldalán).

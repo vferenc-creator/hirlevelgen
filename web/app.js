@@ -220,19 +220,60 @@ function toast(msg, kind = 'info', opts = {}) {
   return t;
 }
 
+// Ablakok közös kezelése: az Esc mindig csak a legfelső ablakot zárja be, a Tab az ablakon belül marad.
+const modalClose = new WeakMap(); // az ablak háttere → a bezáró függvénye
+
+function openModal(bg, close) {
+  modalClose.set(bg, close);
+  const m = $('.modal', bg);
+  m.tabIndex = -1; // a fókusz az ablakba kerül: az Enter nem a mögötte lévő gombot nyomja meg újra
+  document.body.append(bg);
+  m.focus({ preventScroll: true });
+}
+
+function topModal() { return $$('.modal-bg').pop() || null; }
+
+// Kattintás az ablak mellé: bezárás. Nem számít annak a dupla kattintás második fele (az ablakot épp ez
+// nyitotta meg), és az sem, ha az egérgombot az ablakban nyomták le (szövegkijelölés közben kicsúszott).
+let mouseDownOn = null;
+document.addEventListener('mousedown', e => { mouseDownOn = e.target; }, true);
+function onBackdrop(e, close) {
+  if (e.target === e.currentTarget && mouseDownOn === e.target && e.detail < 2) close();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' && e.key !== 'Tab') return;
+  const bg = topModal();
+  if (!bg) { if (e.key === 'Escape') $('#menu').classList.add('hidden'); return; }
+  if (e.key === 'Escape') { const close = modalClose.get(bg); if (close) close(); return; }
+  const list = $$('a[href], button, input, select, textarea, summary, [tabindex="0"]', bg).filter(x => !x.disabled && x.offsetParent);
+  if (!list.length) return;
+  const cur = document.activeElement, first = list[0], last = list[list.length - 1];
+  const out = !bg.contains(cur) || (e.shiftKey ? cur === first || cur === $('.modal', bg) : cur === last);
+  if (out) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+});
+
+// Egyszerre csak egy fut belőle: a dupla kattintás ne nyisson két ablakot vagy fájlválasztót.
+function single(fn) {
+  let running = false;
+  return async (...a) => {
+    if (running) return undefined;
+    running = true;
+    try { return await fn(...a); } finally { running = false; }
+  };
+}
+
 function confirmBox(title, text, okLabel = 'Rendben', danger = false) {
   return new Promise(resolve => {
-    const done = v => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
-    const key = e => { if (e.key === 'Escape') done(false); };
-    const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) done(false); } },
+    const done = v => { bg.remove(); resolve(v); };
+    const bg = h('div', { class: 'modal-bg', onclick: e => onBackdrop(e, () => done(false)) },
       h('div', { class: 'modal', role: 'dialog' },
         h('div', { class: 'mh', text: title }),
         h('div', { class: 'mb', text: text }),
         h('div', { class: 'mf' },
           h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(false) }),
           h('button', { class: 'btn ' + (danger ? 'btn-dark' : 'btn-primary'), text: okLabel, onclick: () => done(true) }))));
-    document.addEventListener('keydown', key);
-    document.body.append(bg);
+    openModal(bg, () => done(false));
     $('.mf .btn:last-child', bg).focus();
   });
 }
@@ -241,17 +282,16 @@ function confirmBox(title, text, okLabel = 'Rendben', danger = false) {
 function promptBox(title, label, value = '', okLabel = 'Rendben') {
   return new Promise(resolve => {
     const inp = h('input', { class: 'inp', type: 'text', value, maxlength: 120, style: { width: '100%' } });
-    const done = v => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
-    const key = e => { if (e.key === 'Escape') done(null); if (e.key === 'Enter' && document.activeElement === inp) done(inp.value.trim() || null); };
-    const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) done(null); } },
+    const done = v => { bg.remove(); resolve(v); };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value.trim() || null); });
+    const bg = h('div', { class: 'modal-bg', onclick: e => onBackdrop(e, () => done(null)) },
       h('div', { class: 'modal', role: 'dialog' },
         h('div', { class: 'mh', text: title }),
         h('div', { class: 'mb' }, h('label', { class: 'label-caps', text: label, style: { display: 'block', marginBottom: '6px' } }), inp),
         h('div', { class: 'mf' },
           h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(null) }),
           h('button', { class: 'btn btn-primary', text: okLabel, onclick: () => done(inp.value.trim() || null) }))));
-    document.addEventListener('keydown', key);
-    document.body.append(bg);
+    openModal(bg, () => done(null));
     inp.focus(); inp.select();
   });
 }
@@ -427,12 +467,11 @@ function renderCampaignBtn() {
 
 // Kampányok: a mostani munka (tartalom, termékek, sablon, partnerhalmaz, Postmark-kampánynév) mentése
 // néven, korábbi kampány megnyitása, duplikálása, átnevezése és törlése.
-async function openCampaigns() {
+const openCampaigns = single(async () => {
   let data;
   try { data = await api('/api/campaigns'); } catch (e) { toast(e.message, 'err'); return; }
   const body = h('div');
-  const done = () => { document.removeEventListener('keydown', key); bg.remove(); };
-  const key = e => { if (e.key === 'Escape' && !document.querySelector('.modal-bg + .modal-bg')) done(); };
+  const done = () => bg.remove();
   const apply = r => { data = r; S.campaign = r.current || null; renderCampaignBtn(); draw(); };
   const run = async (btn, fn) => busy(btn, async () => { try { await fn(); } catch (e) { toast(e.message, 'err', { timeout: 10000 }); } });
 
@@ -500,14 +539,13 @@ async function openCampaigns() {
         : h('div', { class: 'note cream' }, icon('info'), h('div', { text: 'Még nincs mentett kampány. A mostani munkát a „Mentés új kampányként…” gombbal mentheted el; később innen nyithatod meg újra, vagy duplikálhatod a következő hírlevélhez.' })));
   }
   draw();
-  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) done(); } },
+  const bg = h('div', { class: 'modal-bg', onclick: e => onBackdrop(e, done) },
     h('div', { class: 'modal wide camp', role: 'dialog' },
       h('div', { class: 'mh' }, h('span', null, icon('folder', 18), ' Kampányok'), h('button', { class: 'x', title: 'Bezárás', onclick: done }, icon('x', 18))),
       h('div', { class: 'mb' }, body),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-primary', text: 'Kész', onclick: done }))));
-  document.addEventListener('keydown', key);
-  document.body.append(bg);
-}
+  openModal(bg, done);
+});
 
 function defaultCampaignName() {
   const subj = ((S.state && S.state.content && S.state.content['meta.subject']) || '').trim();
@@ -645,12 +683,14 @@ function columnsDetails() {
     ex.productColumns && ex.productColumns.length ? [h('div', { class: 'label-caps', style: { padding: '4px 22px 6px' }, text: 'Termékek' }), h('div', { class: 'map-list' }, ex.productColumns.map(item))] : null);
 }
 
-function applyExcel(r, quiet) {
+// keepSel: ugyanannak a halmaznak az újratöltése – akit kézzel kivettek a kijelölésből, kivéve marad.
+function applyExcel(r, quiet, keepSel) {
+  const off = new Set(keepSel && S.excel ? S.excel.partners.filter((_, i) => !S.sel.has(i)).map(p => p.email) : []);
   S.sizeResults = null;
   S.excel = normalizeExcel(r.excel || null);
   if (r.products) S.state.products = r.products;
   setIssues(r.issues);
-  S.sel = new Set(S.excel ? S.excel.partners.map((_, i) => i) : []);
+  S.sel = new Set(S.excel ? S.excel.partners.map((_, i) => i).filter(i => !off.has(S.excel.partners[i].email)) : []);
   S.pv = S.excel && S.excel.partners.length ? 0 : -1;
   S.search = '';
   renderData();
@@ -881,13 +921,13 @@ function updateFieldIssues() {
   });
 }
 
-async function exportContent() {
+const exportContent = single(async () => {
   try {
     await syncNow();
     const r = await api('/api/content/export');
     if (!r.cancelled) toast('A tartalom elmentve.', 'ok', { url: r.path });
   } catch (e) { toast(e.message, 'err'); }
-}
+});
 
 function applyState(r) {
   S.state = r.state;
@@ -898,14 +938,14 @@ function applyState(r) {
   refreshPreview();
 }
 
-async function importContent() {
+const importContent = single(async () => {
   try {
     const r = await api('/api/content/import');
     if (r.cancelled) return;
     applyState(r);
     toast('A tartalom betöltve.', 'ok', { url: r.path });
   } catch (e) { toast(e.message, 'err'); }
-}
+});
 
 async function resetContent() {
   if (!await confirmBox('Visszaállítás a mintára', 'A közös tartalom minden mezője a tervezői mintaszövegre áll vissza. A termékek és a partnerlista nem változik.', 'Visszaállítás', true)) return;
@@ -994,7 +1034,7 @@ function productCard(pr, i) {
   const thumbSoon = debounce(updThumb, 500);
   const card = h('div', { class: 'card pcard' + (pr.on ? '' : ' off'), dataset: { i } });
   const fields = PFIELDS.map(f => {
-    const inp = h('input', { class: 'inp', type: 'text', value: pr[f.k] || '', dataset: { k: f.k }, spellcheck: !f.url,
+    const inp = h('input', { class: 'inp', type: 'text', id: `p-${i}-${f.k}`, value: pr[f.k] || '', dataset: { k: f.k }, spellcheck: !f.url,
       placeholder: f.k === 'cta' ? (c['offer.cta'] || '') : f.k === 'image' ? resolveUrl(c['offer.imagePattern'], pr.code || '…') : f.k === 'url' ? resolveUrl(c['offer.urlPattern'], pr.code || '…') : (f.ph || '') });
     const counter = h('span', { class: 'counter' });
     const upd = () => {
@@ -1020,7 +1060,7 @@ function productCard(pr, i) {
     if (f.k === 'image') inp.addEventListener('input', () => { const fn = swRender.get(pr); if (fn) fn(); });
     upd();
     return h('div', { class: 'field' + (f.half ? ' half' : ''), dataset: { k: f.k } },
-      h('div', { class: 'field-top' }, h('label', null, f.label, f.req ? h('span', { class: 'req', text: '*' }) : null), counter),
+      h('div', { class: 'field-top' }, h('label', { for: inp.id }, f.label, f.req ? h('span', { class: 'req', text: '*' }) : null), counter),
       f.k === 'image' ? h('div', { class: 'img-field' }, inp,
         h('button', { type: 'button', class: 'btn btn-outline btn-sm img-pick', title: 'Kép választása a képtárból (webes assets mappa)',
           onclick: () => openAssetPicker(v => { inp.value = v; inp.dispatchEvent(new Event('input')); updThumb(); }) }, icon('image', 15), 'Képtár…')) : inp,
@@ -1035,7 +1075,8 @@ function productCard(pr, i) {
         h('button', { class: 'btn btn-ghost btn-sm', title: 'Feljebb', disabled: i === 0, onclick: () => moveProduct(i, -1) }, icon('up', 16)),
         h('button', { class: 'btn btn-ghost btn-sm', title: 'Lejjebb', disabled: i === S.state.products.length - 1, onclick: () => moveProduct(i, 1) }, icon('down', 16)))),
     h('div', { class: 'fields' }, familySwitcher(pr), fields),
-    h('button', { class: 'btn btn-ghost btn-sm btn-danger del', title: 'Termék törlése', onclick: () => removeProduct(i) }, icon('trash', 16)));
+    h('button', { class: 'btn btn-ghost btn-sm btn-danger del', title: 'Termék törlése',
+      onclick: e => { if (e.detail < 2) removeProduct(i); } }, icon('trash', 16)));
   updThumb();
   return card;
 }
@@ -1361,14 +1402,12 @@ function openPicker() {
 
   const done = () => {
     feedListeners.delete(onFeed);
-    document.removeEventListener('keydown', key);
     bg.remove();
     if (added) {
       const last = $('#plist') && $('#plist').lastElementChild;
       if (last) last.scrollIntoView({ block: 'center' });
     }
   };
-  const key = e => { if (e.key === 'Escape') done(); };
 
   function statusLine(st) {
     const parts = [];
@@ -1429,7 +1468,7 @@ function openPicker() {
       if (thumb) img.onerror = () => img.replaceWith(h('div', { class: 'ph' }, icon('image', 18)));
       const stock = p.stock === 1 ? h('span', { class: 'pill ok', text: 'készleten' }) : p.stock === 0 ? h('span', { class: 'pill err', text: 'nincs készleten' }) : h('span', { class: 'pill muted', text: 'készlet: ?' });
       const sale = (p.retailSale > 0 && p.retailSale < p.retail) || (p.wholesaleSale > 0 && p.wholesaleSale < p.wholesale);
-      const row = h('div', { class: 'pk-row' + (i === sel ? ' sel' : ''), role: 'option', onmouseenter: () => { sel = i; mark(); }, ondblclick: () => addCodes([p.code], row) },
+      const row = h('div', { class: 'pk-row' + (i === sel ? ' sel' : ''), role: 'option', onmouseenter: () => { sel = i; mark(); }, ondblclick: e => { if (!e.target.closest('button')) addCodes([p.code], row); } },
         h('div', { class: 'pk-img' }, img),
         h('div', { class: 'pk-main' },
           h('div', { class: 'pk-code' }, h('b', { text: p.code }), p.added ? h('span', { class: 'pill dark', text: 'már a listában' }) : null),
@@ -1439,7 +1478,7 @@ function openPicker() {
             p.badge ? h('span', { class: 'pill ' + (p.badge === 'EFTTEX díjas' ? 'ok' : 'warn'), text: p.badge }) : null,
             h('span', { class: 'pk-imgs', title: (p.images || []).map(x => imgLabel(x.id)).join(', ') || 'nincs kép', text: (p.images || []).length + ' kép' }))),
         priceBlock(p),
-        h('button', { class: 'btn btn-primary btn-sm', onclick: e => addCodes([p.code], e.currentTarget) }, icon('plus', 15), 'Hozzáadás'));
+        h('button', { class: 'btn btn-primary btn-sm', onclick: e => { if (e.detail < 2) addCodes([p.code], e.currentTarget); } }, icon('plus', 15), 'Hozzáadás'));
       return row;
     }), moreNote);
   }
@@ -1519,7 +1558,7 @@ function openPicker() {
     h('div', { class: 'help', text: 'Üresen az ország alapértelmezett Energofish nagyker termékfeedje. Országonként külön cím adható meg (itt az éppen használt országé; mindegyik: Beállítások › Cikktörzs). A letöltött cikktörzs a gépre mentődik; legközelebb csak akkor töltődik le újra, ha a szerveren változott.' }));
   fillUrlRow();
 
-  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) done(); } },
+  const bg = h('div', { class: 'modal-bg', onclick: e => onBackdrop(e, done) },
     h('div', { class: 'modal picker', role: 'dialog', 'aria-label': 'Termék hozzáadása a cikktörzsből' },
       h('div', { class: 'mh' }, h('span', { text: 'Termék hozzáadása a cikktörzsből' }),
         h('button', { class: 'x', title: 'Bezárás', onclick: done }, icon('x', 18))),
@@ -1533,8 +1572,7 @@ function openPicker() {
         h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { urlRow.hidden = !urlRow.hidden; } }, icon('link', 15), 'Cikktörzs címe'),
         h('button', { class: 'btn btn-outline btn-sm', onclick: () => { done(); addEmptyProduct(); } }, icon('pen', 15), 'Üres termék kézzel'),
         h('button', { class: 'btn btn-primary', text: 'Kész', onclick: done }))));
-  document.body.append(bg);
-  document.addEventListener('keydown', key);
+  openModal(bg, done);
   feedListeners.add(onFeed);
   statusLine(S.feed || { loading: true, ready: false, bytes: 0, total: 0, phase: 'download' });
   drawList();
@@ -1618,7 +1656,7 @@ function mailSizeCard() {
 async function checkMailSizes() {
   try {
     await syncNow();
-    S.sizeResults = await api('/api/mailsize', { only: S.excel ? [...S.sel] : [] });
+    S.sizeResults = await api('/api/mailsize', S.excel ? selectedRef() : { only: [] });
     renderCheck();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1823,13 +1861,13 @@ async function doGenerate() {
   renderGenSummary();
   try {
     await syncNow();
-    const only = Array.from(S.sel).sort((a, b) => a - b);
-    let r = await api('/api/generate', { only });
+    const ref = selectedRef();
+    let r = await api('/api/generate', ref);
     if (r.syncFailed) {
       // B2B partnertörzs: a küldés előtti frissítés nem sikerült
       const when = S.excel.b2b ? fmtTime(S.excel.b2b.syncedAt) : '';
       if (!await confirmBox('A partnertörzs nem frissíthető', `${r.syncFailed}\n\nGenerálod a legutóbb (${when}) letöltött adatokkal? Aki azóta leiratkozott, még szerepelhet – ilyenkor küldés előtt mindenképp frissíts.`, 'Generálás a régi adatokkal', true)) return;
-      r = await api('/api/generate', { only, skipSync: true });
+      r = await api('/api/generate', { ...ref, skipSync: true });
     } else if (r.sync) {
       const sy = r.sync;
       applyExcel(r, true);
@@ -1914,7 +1952,7 @@ function ftpResultBox(r) {
       h('ul', null, r.twinWarnings.map(f => h('li', { text: f })))) : null);
 }
 
-async function openFtp() {
+const openFtp = single(async () => {
   let v;
   try { v = await api('/api/ftp/settings'); } catch (e) { toast(e.message, 'err'); return; }
   const st = v.settings;
@@ -1947,8 +1985,7 @@ async function openFtp() {
   };
   const row = (lbl, el, help) => h('div', { class: 'field', style: { marginTop: '10px' } }, h('div', { class: 'field-top' }, h('label', { text: lbl })), el, help ? h('div', { class: 'help' }, help) : null);
   const chk = (el, t, d) => h('label', { class: 'check-row' }, el, h('div', null, h('div', { class: 't', text: t }), h('div', { class: 'd', text: d })));
-  const key = e => { if (e.key === 'Escape' && !bg.nextElementSibling?.classList.contains('modal-bg')) done(); };
-  const done = () => { document.removeEventListener('keydown', key); bg.remove(); if (S.tab === 'kuldes') renderSend(); };
+  const done = () => { bg.remove(); if (S.tab === 'kuldes') renderSend(); };
   const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal pm-modal', role: 'dialog' },
     h('div', { class: 'mh' }, h('span', { text: 'Képtár feltöltése (FTP)' }), h('button', { class: 'x', title: 'Bezárás', onclick: () => done() }, icon('x', 18))),
     h('div', { class: 'mb' },
@@ -1988,9 +2025,8 @@ async function openFtp() {
           out.replaceChildren(ftpResultBox(r));
         } catch (err) { out.replaceChildren(h('div', { class: 'note err' }, icon('error'), h('div', { text: err.message }))); }
       }) }, icon('upload', 16), 'Mentés és feltöltés'))));
-  document.body.append(bg);
-  document.addEventListener('keydown', key);
-}
+  openModal(bg, done);
+});
 
 /* ------------------------------------------------------------------ 6. Küldés (Postmark) */
 
@@ -2005,6 +2041,13 @@ const PM_TRACK = [['None', 'Nincs'], ['HtmlAndText', 'HTML és szöveg'], ['Html
 function pmDefaultCampaign() {
   const d = new Date();
   return `partnerbrief-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// A kijelölt partnerek a kérésekhez: a sorszámok mellett az e-mail címek is, mert a partnertörzs frissítése
+// után a program listája már eltérhet a felületétől (a sorszámok elcsúsznak).
+function selectedRef() {
+  const only = pmSelected();
+  return { only, emails: only.map(i => S.excel.partners[i].email) };
 }
 
 function pmSelected() { return Array.from(S.sel).sort((a, b) => a - b); }
@@ -2155,6 +2198,7 @@ async function pmSchedule() {
   const live = S.pmMode === 'eles';
   const def = new Date(Date.now() + 36e5);
   def.setMinutes(0, 0, 0);
+  if (def - Date.now() < 5 * 6e4) def.setHours(def.getHours() + 1); // az óra végén a kerek óra már túl közel van
   const pad = x => String(x).padStart(2, '0');
   const local = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const when = h('input', { class: 'inp', type: 'datetime-local', value: local(def), min: local(new Date(Date.now() + 3 * 6e4)), max: local(new Date(Date.now() + 31 * 864e5)) });
@@ -2170,14 +2214,14 @@ async function pmSchedule() {
         live ? h('div', { class: 'field', style: { marginTop: '10px' } }, h('div', { class: 'field-top' }, h('label', { text: 'Megerősítés: írd be a címzettek számát' })), conf) : null),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(null) }),
         h('button', { class: 'btn btn-dark', onclick: () => done({ at: when.value, confirm: conf ? conf.value.trim() : '' }) }, icon('clock', 16), 'Beütemezés'))));
-    document.body.append(bg);
+    openModal(bg, () => done(null));
     (conf || when).focus();
   });
   if (!res) return;
   if (!res.at) { toast('Add meg az időpontot.', 'warn'); return; }
   if (live && res.confirm !== String(n)) { toast('A beírt szám nem egyezik a címzettek számával – nem történt időzítés.', 'warn'); return; }
   try {
-    const r = await api('/api/postmark/schedule', { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), only: pmSelected(), skipSync: c.skipSync,
+    const r = await api('/api/postmark/schedule', { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), ...selectedRef(), skipSync: c.skipSync,
       confirm: live ? n : 0, at: new Date(res.at).toISOString() });
     S.pmSched = r.schedule;
     toast(`Beütemezve: ${fmtWhen(r.schedule.at)}.`, 'ok');
@@ -2191,7 +2235,7 @@ async function pmCheck() {
   S.pmBusy = true;
   try {
     await syncNow();
-    const body = { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), only: pmSelected() };
+    const body = { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), ...selectedRef() };
     let r = await api('/api/postmark/check', body);
     if (r.syncFailed) {
       const when = S.excel.b2b ? fmtTime(S.excel.b2b.syncedAt) : '';
@@ -2252,7 +2296,7 @@ async function pmSend() {
   const c = S.pmCheck;
   if (!c || !c.r.ok) return;
   const n = c.r.plan.recipients;
-  const body = { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), only: pmSelected(), skipSync: c.skipSync };
+  const body = { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), ...selectedRef(), skipSync: c.skipSync };
   if (S.pmMode === 'eles') {
     const typed = await new Promise(resolve => {
       const inp = h('input', { class: 'inp', inputmode: 'numeric', placeholder: String(n), style: { marginTop: '10px' } });
@@ -2264,8 +2308,8 @@ async function pmSend() {
           h('p', { style: { margin: '8px 0 0' }, text: 'A megerősítéshez írd be a címzettek számát:' }), inp),
         h('div', { class: 'mf' }, h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(null) }),
           h('button', { class: 'btn btn-dark', text: 'Küldés', onclick: () => done(inp.value.trim()) }))));
-      inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value.trim()); if (e.key === 'Escape') done(null); });
-      document.body.append(bg);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value.trim()); });
+      openModal(bg, () => done(null));
       inp.focus();
     });
     if (typed == null) return;
@@ -2301,7 +2345,7 @@ async function pmPollStatus() {
     if (was) {
       renderSendActions();
       const p = S.pmJob.progress;
-      toast(S.pmJob.lastError ? 'A küldés megállt: ' + S.pmJob.lastError : `Kész: ${p.ok} levél elküldve` + (p.failed ? `, ${p.failed} hibás` : ''), S.pmJob.lastError || p.failed ? 'warn' : 'ok', { timeout: 10000 });
+      toast(S.pmJob.lastError ? 'A küldés megállt: ' + S.pmJob.lastError : `${S.pmJob.cancelled ? 'Megszakítva' : 'Kész'}: ${p.ok} levél elküldve` + (p.failed ? `, ${p.failed} hibás` : ''), S.pmJob.lastError || S.pmJob.cancelled || p.failed ? 'warn' : 'ok', { timeout: 10000 });
     }
   } catch (e) { /* a következő megnyitáskor újra */ }
 }
@@ -2403,8 +2447,7 @@ function openPostmarkSettings() {
   const replyRep = h('input', { type: 'checkbox', checked: !!st.reply_to_rep });
   const row = (lbl, el, help) => h('div', { class: 'field', style: { marginTop: '12px' } }, h('div', { class: 'field-top' }, h('label', { text: lbl })), el, help ? h('div', { class: 'help', text: help }) : null);
   const chk = (el, t, d) => h('label', { class: 'check-row' }, el, h('div', null, h('div', { class: 't', text: t }), h('div', { class: 'd', text: d })));
-  const key = e => { if (e.key === 'Escape' && !bg.nextElementSibling?.classList.contains('modal-bg')) done(); };
-  const done = () => { document.removeEventListener('keydown', key); bg.remove(); };
+  const done = () => bg.remove();
   const save = async e => busy(e.currentTarget, async () => {
     try {
       S.pm = await api('/api/postmark/settings/save', {
@@ -2433,8 +2476,7 @@ function openPostmarkSettings() {
         chk(replyRep, 'Válaszcím: a partner területi képviselője', 'A partner a válaszával közvetlenül a saját képviselőjét éri el (ReplyTo). Képviselő nélkül a feladóhoz megy.'),
         chk(oneClick, 'Egykattintásos leiratkozás (List-Unsubscribe-Post)', 'A Gmail és más levelezők „Leiratkozás” gombja POST kéréssel hívja meg a partner leiratkozó linkjét. Csak akkor kapcsold be, ha az energofish.hu leiratkozó oldala a POST kérést is kezeli.'))),
     h('div', { class: 'mf' }, h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: done }), h('button', { class: 'btn btn-primary', onclick: save }, icon('save', 16), 'Mentés'))));
-  document.body.append(bg);
-  document.addEventListener('keydown', key);
+  openModal(bg, done);
 }
 
 /* ------------------------------------------------------------------ sablonok */
@@ -2522,12 +2564,12 @@ function afterImport(r) {
   showImportResults(r.results || []);
 }
 
-async function importTemplates() {
+const importTemplates = single(async () => {
   try {
     const r = await api('/api/templates/import');
     if (!r.cancelled) afterImport(r);
   } catch (e) { toast(e.message, 'err'); }
-}
+});
 
 async function uploadTemplates(files) {
   let last = null;
@@ -2559,13 +2601,11 @@ async function deleteTemplate(t) {
 }
 
 function infoModal(title, content) {
-  const done = () => { bg.remove(); document.removeEventListener('keydown', key); };
-  const key = e => { if (e.key === 'Escape') done(); };
-  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) done(); } },
+  const done = () => bg.remove();
+  const bg = h('div', { class: 'modal-bg', onclick: e => onBackdrop(e, done) },
     h('div', { class: 'modal wide', role: 'dialog' }, h('div', { class: 'mh', text: title }), h('div', { class: 'mb' }, content),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-primary', text: 'Rendben', onclick: done }))));
-  document.addEventListener('keydown', key);
-  document.body.append(bg);
+  openModal(bg, done);
   $('.mf .btn', bg).focus();
 }
 
@@ -2578,9 +2618,9 @@ function formModal(title, fields, okLabel) {
       h('div', { class: 'modal', role: 'dialog' }, h('div', { class: 'mh', text: title }),
         h('div', { class: 'mb' }, fields.map(f => h('div', { class: 'field', style: { marginBottom: '12px' } },
           h('div', { class: 'field-top' }, h('label', { text: f.label })),
-          inputs[f.k] = h('input', { class: 'inp', value: f.value, onkeydown: e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') done(null); } })))),
+          inputs[f.k] = h('input', { class: 'inp', value: f.value, onkeydown: e => { if (e.key === 'Enter') submit(); } })))),
         h('div', { class: 'mf' }, h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(null) }), h('button', { class: 'btn btn-primary', text: okLabel, onclick: submit }))));
-    document.body.append(bg);
+    openModal(bg, () => done(null));
     inputs[fields[0].k].focus();
     inputs[fields[0].k].select();
   });
@@ -3294,7 +3334,7 @@ function b2bFileCard() {
       }
       const f = info.filter || {};
       const el = countyMap(md, counts, new Set(f.counties || []), !!f.countiesNot, null,
-        { small: true, idle: md.map && md.map.kind === 'ország' ? 'A halmaz partnerei országonként' : 'A halmaz partnerei megyénként' });
+        { small: true, idle: md.map && md.map.kind === 'globe' ? 'A halmaz partnerei országonként' : 'A halmaz partnerei megyénként' });
       if (el) mini.replaceChildren(el);
     } catch (e) { /* a térkép csak kiegészítés */ }
   })();
@@ -3319,7 +3359,7 @@ async function b2bRefreshLoaded(info) {
   const r = await api('/api/b2b/sync', { group: info.group });
   if (r.failed) { b2bSyncFailed(r, info.group, () => b2bRefreshLoaded(info)); return; }
   toast('Partnertörzs frissítve: ' + b2bLogText(r.result.log), 'ok');
-  applyExcel(await api('/api/b2b/load', { group: info.group, filter: info.filter, name: info.name }), true);
+  applyExcel(await api('/api/b2b/load', { group: info.group, filter: info.filter, name: info.name }), true, true);
 }
 
 async function b2bSyncFailed(r, group, retry) {
@@ -3366,7 +3406,8 @@ async function b2bImportFile(file, group) {
           ageH > 24 ? h('div', { class: 'note warn', style: { margin: '12px 0 0' } }, icon('alert'), h('div', { text: `A fájl ${Math.round(ageH / 24)} napos. Régi exporttal az azóta leiratkozottak újra aktívvá válnának – lehetőleg friss exportot tölts be (generáláskor a program úgyis frissít a linkről, ha be van állítva).` })) : null,
           h('p', { class: 'p-sub', style: { margin: '12px 0 0' }, text: 'Ugyanazok a szabályok érvényesek, mint a letöltésnél: új partner bekerül, a meglévő frissül, aki nincs a fájlban, inaktív lesz.' })),
         h('div', { class: 'mf' }, h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(null) }), h('button', { class: 'btn btn-primary', text: 'Betöltés', onclick: () => done(sel.value) }))));
-      document.body.append(bg);
+      openModal(bg, () => done(null));
+      sel.focus();
     });
     if (!ok) return null;
     group = ok;
@@ -3388,7 +3429,7 @@ async function b2bImportSourcesText(file) {
 }
 
 // Partnerhalmaz-választó.
-async function openPartnerSet(groupId, loaded) {
+const openPartnerSet = single(async (groupId, loaded) => {
   let st;
   try { st = await b2bLoadState(); } catch (e) { toast(e.message, 'err'); return; }
   const set = st.settings;
@@ -3411,10 +3452,11 @@ async function openPartnerSet(groupId, loaded) {
   async function renderMap() {
     if (!last || !last.synced) { mapBox.replaceChildren(); return; }
     const g = group;
-    if (mapGroup !== g) {
+    const mapKey = g + '|' + ((b2bGroup(g) || {}).syncedAt || ''); // szinkron után új megyék / országok is lehetnek
+    if (mapGroup !== mapKey) {
       try { mapData = await b2bMapData(g); } catch (e) { mapData = null; }
       if (g !== group) return;
-      mapGroup = g;
+      mapGroup = mapKey;
       globe = null;
     }
     if (!mapData || !mapData.map) { mapBox.replaceChildren(); return; }
@@ -3436,8 +3478,7 @@ async function openPartnerSet(groupId, loaded) {
     mapBox.classList.toggle('closed', !shown);
   }
   const loadBtn = h('button', { class: 'btn btn-primary', onclick: e => busy(e.currentTarget, doLoad) }, icon('check'), 'Betöltés');
-  const done = () => { document.removeEventListener('keydown', key); bg.remove(); };
-  const key = e => { if (e.key === 'Escape' && !document.querySelector('.modal-bg + .modal-bg')) done(); };
+  const done = () => bg.remove();
 
   function renderGroups() {
     groupSel.replaceChildren(...B2B.state.groups.map(g => h('option', { value: g.id, selected: g.id === group, text: `${g.label} – ${g.country}${g.configured ? '' : ' (nincs forrás)'}` })));
@@ -3471,7 +3512,7 @@ async function openPartnerSet(groupId, loaded) {
     const box = h('div', { class: 'ps-facet' + (isOpen ? ' open' : '') }, head);
     if (!isOpen) return box;
     box.append(h('div', { class: 'ps-fopts' },
-      h('label', { class: 'ps-not', title: 'A kijelöltek kivételével mindenki' }, h('input', { type: 'checkbox', checked: !!filter[notKey], onchange: e => { filter[notKey] = e.target.checked || undefined; query(); } }), 'kivéve'),
+      h('label', { class: 'ps-not', title: 'A kijelöltek kivételével mindenki' }, h('input', { type: 'checkbox', checked: !!filter[notKey], 'aria-label': `${title}: a kijelöltek kivételével`, onchange: e => { filter[notKey] = e.target.checked || undefined; query(); } }), 'kivéve'),
       sel.size ? h('button', { type: 'button', class: 'linkbtn', text: 'törlés', onclick: () => { delete filter[key]; delete filter[notKey]; query(); } }) : null));
     box.append(h('div', { class: 'ps-vals' + (values.length > 8 ? ' many' : '') }, values.map(v => {
       const on = sel.has(v.value);
@@ -3504,7 +3545,7 @@ async function openPartnerSet(groupId, loaded) {
       if (!p) return;
       presetName = p.name;
       filter = JSON.parse(JSON.stringify(p.filter || {}));
-      if (p.group !== group) { group = p.group; renderGroups(); }
+      if (p.group !== group) { seq++; group = p.group; renderGroups(); }
       query();
     } }, h('option', { value: '', text: presets.length ? '— mentett halmazok —' : 'nincs mentett halmaz' }), presets.map(p => h('option', { value: p.name, selected: p.name === presetName, text: `${p.name} (${p.group.replace('_', ' ')})` })));
     // a keresőmező mindig ugyanaz az elem: az újrarajzolás nem írja felül, amit közben (a válaszra
@@ -3517,8 +3558,8 @@ async function openPartnerSet(groupId, loaded) {
     const typing = document.activeElement === search;
     if (!typing && search.value !== (filter.query || '')) search.value = filter.query || ''; // mentett halmaz, törlés
     const selStart = search.selectionStart, selEnd = search.selectionEnd;
-    const from = h('input', { class: 'inp', type: 'date', value: filter.subFrom || '', onchange: e => { if (e.target.value) filter.subFrom = e.target.value; else delete filter.subFrom; query(); } });
-    const to = h('input', { class: 'inp', type: 'date', value: filter.subTo || '', onchange: e => { if (e.target.value) filter.subTo = e.target.value; else delete filter.subTo; query(); } });
+    const from = h('input', { class: 'inp', type: 'date', 'aria-label': 'Feliratkozás dátumától', value: filter.subFrom || '', onchange: e => { if (e.target.value) filter.subFrom = e.target.value; else delete filter.subFrom; query(); } });
+    const to = h('input', { class: 'inp', type: 'date', 'aria-label': 'Feliratkozás dátumáig', value: filter.subTo || '', onchange: e => { if (e.target.value) filter.subTo = e.target.value; else delete filter.subTo; query(); } });
     left.replaceChildren(
       h('div', { class: 'ps-presets' }, presetSel,
         h('button', { class: 'btn btn-ghost btn-sm', title: 'A jelenlegi feltételek mentése névvel', onclick: savePreset }, icon('save', 15)),
@@ -3594,7 +3635,7 @@ async function openPartnerSet(groupId, loaded) {
             'Csupa nagybetűs nevek olvasható írásmóddal (JDB HUNGARY ZRT. → JDB Hungary Zrt.)'),
           h('label', { class: 'ps-check' }, h('input', { type: 'checkbox', checked: !options.keepRepSuffix, onchange: e => { options.keepRepSuffix = !e.target.checked; } }),
             'A képviselő nevéből a „ - Energofish Kft.” utótag elhagyása'),
-          h('button', { class: 'btn btn-outline btn-sm', onclick: () => openRepPhotos(group, o => { options = o; }) }, icon('user', 15), 'Képviselő-fotók…'))));
+          h('button', { class: 'btn btn-outline btn-sm', onclick: () => openRepPhotos(group, o => { options.repPhotos = o.repPhotos; }) }, icon('user', 15), 'Képviselő-fotók…'))));
   }
 
   async function doSync(force) {
@@ -3636,7 +3677,7 @@ async function openPartnerSet(groupId, loaded) {
     toast(`Betöltve: ${S.excel.partners.length} partner a(z) ${group.replace('_', ' ')} partnertörzsből` + (errs ? ` · ${errs} hiba` : ''), errs ? 'warn' : 'ok');
   }
 
-  groupSel.addEventListener('change', () => { group = groupSel.value; filter = {}; presetName = ''; tab = ''; renderGroups(); query(); });
+  groupSel.addEventListener('change', () => { seq++; /* az előző célcsoport késve érkező válasza már nem kell */ group = groupSel.value; filter = {}; presetName = ''; tab = ''; renderGroups(); query(); });
   const jsonInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
     const f = jsonInput.files[0];
     jsonInput.value = '';
@@ -3657,11 +3698,10 @@ async function openPartnerSet(groupId, loaded) {
         h('div', { class: 'p-sub', text: 'Csak az aktív (feliratkozott) partnerek választhatók. Egy szemponton belül bármelyik, a szempontok között mindegyik feltételnek teljesülnie kell.' }),
         h('div', { class: 'grow' }),
         h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: done }), loadBtn)));
-  document.body.append(bg);
-  document.addEventListener('keydown', key);
+  openModal(bg, done);
   renderGroups();
   runQuery();
-}
+});
 
 // Források (tokenes linkek) – a tokenek nem látszanak, csak kitakarva. A panel a Források
 // ablakban és a Beállításokban is ugyanaz.
@@ -3708,7 +3748,7 @@ function sourcesPanel(st, focusGroup) {
   return { el, paste };
 }
 
-async function openSources(focusGroup, after) {
+const openSources = single(async (focusGroup, after) => {
   let st;
   try { st = await b2bLoadState(); } catch (e) { toast(e.message, 'err'); return; }
   const panel = sourcesPanel(st, focusGroup);
@@ -3718,9 +3758,9 @@ async function openSources(focusGroup, after) {
       h('div', { class: 'mh', text: 'Partnertörzs-források' }),
       h('div', { class: 'mb' }, panel.el),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-primary', text: 'Kész', onclick: done }))));
-  document.body.append(bg);
+  openModal(bg, done);
   panel.paste.focus();
-}
+});
 
 // Alaphelyzet: a betöltött termékek és/vagy partnerek törlése.
 async function resetData(products, partners) {
@@ -3753,7 +3793,7 @@ async function resetData(products, partners) {
 }
 
 // Beállítások: cikktörzs címe, partnertörzs-források, képtár (FTP), átvitel, alaphelyzet.
-async function openSettings(focus) {
+const openSettings = single(async focus => {
   let st, b2;
   try { [st, b2] = await Promise.all([api('/api/settings'), b2bLoadState()]); } catch (e) { toast(e.message, 'err'); return; }
   const sec = (id, ic, title, sub, ...body) => h('section', { class: 'set-sec', id: 'set-' + id },
@@ -3816,18 +3856,16 @@ async function openSettings(focus) {
 
   const nav = h('div', { class: 'set-nav' }, [['diag', 'Állapot-ellenőrzés'], ['feed', 'Cikktörzs'], ['sources', 'Partnertörzs-források'], ['ftp', 'Képtár (FTP)'], ['transfer', 'Átvitel'], ['reset', 'Alaphelyzet']].map(([id, t]) =>
     h('button', { type: 'button', text: t, onclick: () => { const el = document.getElementById('set-' + id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } })));
-  const done = () => { document.removeEventListener('keydown', key); bg.remove(); };
-  const key = e => { if (e.key === 'Escape' && !document.querySelector('.modal-bg + .modal-bg')) done(); };
-  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) done(); } },
+  const done = () => bg.remove();
+  const bg = h('div', { class: 'modal-bg', onclick: e => onBackdrop(e, done) },
     h('div', { class: 'modal settings', role: 'dialog' },
       h('div', { class: 'mh' }, h('span', null, icon('gear', 18), ' Beállítások'), h('button', { class: 'x', title: 'Bezárás', onclick: done }, icon('x', 18))),
       nav,
       h('div', { class: 'mb' }, diagSec, feedSec, srcSec, ftpSec, transferSec, resetSec),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-primary', text: 'Kész', onclick: done }))));
-  document.body.append(bg);
-  document.addEventListener('keydown', key);
+  openModal(bg, done);
   if (focus) { const el = document.getElementById('set-' + focus); if (el) el.scrollIntoView({ block: 'start' }); }
-}
+});
 
 /* ---------------------------------------------- állapot-ellenőrzés */
 
@@ -3901,8 +3939,7 @@ function transferModal(title, body, okLabel, onOk) {
   return new Promise(resolve => {
     const msg = h('div', { class: 'tr-msg' });
     const ok = h('button', { class: 'btn btn-primary', text: okLabel });
-    const done = v => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
-    const key = e => { if (e.key === 'Escape') done(null); };
+    const done = v => { bg.remove(); resolve(v); };
     ok.onclick = () => busy(ok, async () => {
       msg.textContent = '';
       try { const r = await onOk(); if (r !== undefined) done(r); } catch (e) { msg.textContent = e.message; }
@@ -3913,8 +3950,7 @@ function transferModal(title, body, okLabel, onOk) {
         h('div', { class: 'mb' }, body, msg),
         h('div', { class: 'mf' }, h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(null) }), ok)));
     bg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') ok.click(); });
-    document.addEventListener('keydown', key);
-    document.body.append(bg);
+    openModal(bg, () => done(null));
     const first = $('input', bg);
     if (first) first.focus();
   });
@@ -3967,17 +4003,16 @@ async function openTransferImport() {
     res.backup ? h('p', { class: 'p-sub tr-p', text: `A korábbi beállítások mentése: ${res.backup}` }) : null,
     h('p', { class: 'p-sub tr-p', text: 'Ha partnertörzs-forrás is jött, az első generáláskor vagy a Partnerek lépésben töltsd le a partnertörzset.' }));
   const reload = () => location.reload();
-  const bg = h('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) reload(); } },
+  const bg = h('div', { class: 'modal-bg', onclick: e => onBackdrop(e, reload) },
     h('div', { class: 'modal wide', role: 'dialog' }, h('div', { class: 'mh', text: 'Beállítások átvéve' }), h('div', { class: 'mb' }, box),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-primary', text: 'Rendben', onclick: reload }))));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Enter') reload(); });
-  document.body.append(bg);
+  openModal(bg, reload);
   $('.mf .btn', bg).focus();
 }
 
 // Képválasztó: a webes képtár (FTP-mappa) és a csak helyben meglévő képek; a választott kép
 // {assets}/<út> formában kerül a mezőbe, így a képtár webcímét követi.
-async function openAssetPicker(onPick) {
+const openAssetPicker = single(async onPick => {
   let data, filter = 'all', q = '';
   const grid = h('div', { class: 'ap-grid' });
   const info = h('div', { class: 'ap-info p-sub' });
@@ -4015,8 +4050,7 @@ async function openAssetPicker(onPick) {
     info.textContent = parts.join(' · ');
     info.classList.toggle('warn', !!(data.remoteError || !data.ftp));
   }
-  const key = e => { if (e.key === 'Escape' && !bg.nextElementSibling?.classList.contains('modal-bg')) done(); };
-  const done = () => { document.removeEventListener('keydown', key); bg.remove(); };
+  const done = () => bg.remove();
   const load = async () => {
     grid.replaceChildren(h('div', { class: 'p-sub' }, h('span', { class: 'spin dark' }), ' A képtár betöltése…'));
     try { data = await api('/api/assets/browse'); draw(); } catch (e) { grid.replaceChildren(h('div', { class: 'note err' }, icon('error'), h('div', { text: e.message }))); }
@@ -4027,11 +4061,10 @@ async function openAssetPicker(onPick) {
       h('div', { class: 'ap-bar' }, search, seg, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', title: 'Újratöltés', onclick: load }, icon('refresh', 15))),
       info, grid),
     h('div', { class: 'mf' }, h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: done }))));
-  document.body.append(bg);
-  document.addEventListener('keydown', key);
+  openModal(bg, done);
   search.focus();
   load();
-}
+});
 
 // Feltöltött képviselő-fotó: négyzetesre vágva (álló képnél inkább a felső részből, ahol az
 // arc van), 192×192 px-re méretezve, fehér háttérrel WEBP-be tömörítve.
@@ -4058,7 +4091,7 @@ async function repPhotoPng(file) {
 
 // Képviselő-fotók: alapból a képtárból (<monogram>.png); itt fotó tölthető fel, a képtárból választható
 // (ezen a gépen véglegesen megjegyezve), vagy kézi link adható.
-async function openRepPhotos(group, after) {
+const openRepPhotos = single(async (group, after) => {
   let reps, st;
   try { [reps, st] = await Promise.all([api('/api/b2b/reps', { group }), b2bLoadState()]); } catch (e) { toast(e.message, 'err'); return; }
   const options = JSON.parse(JSON.stringify(st.settings.options || {}));
@@ -4096,7 +4129,7 @@ async function openRepPhotos(group, after) {
       showStatus();
       try {
         const res = await api('/api/b2b/options', options);
-        if (res.excel) applyExcel(res, true);
+        if (res.excel) applyExcel(res, true, true);
         if (after) after(options);
         toast(v ? `${r.name || r.mono}: a fotó mentve (${decodeURIComponent(v.replace(/^\{assets\}\//i, ''))}).` : `${r.name || r.mono}: visszaállítva az alapértelmezett fotóra (${r.file}).`, 'ok');
       } catch (e) { toast(e.message, 'err'); }
@@ -4134,7 +4167,7 @@ async function openRepPhotos(group, after) {
   const save = async () => {
     try {
       const r = await api('/api/b2b/options', options);
-      if (r.excel) applyExcel(r, true);
+      if (r.excel) applyExcel(r, true, true);
       toast('A képviselő-fotók mentve.', 'ok');
       done();
       if (after) after(options);
@@ -4169,8 +4202,8 @@ async function openRepPhotos(group, after) {
     if (!row) { toast('A fotót egy képviselő sorára húzd.', 'info'); return; }
     rowFor[row.dataset.mono].upload(f);
   });
-  document.body.append(bg);
-}
+  openModal(bg, done);
+});
 
 async function init() {
   buildShell();
@@ -4272,7 +4305,7 @@ async function openFactoryReset() {
         h('label', { class: 'ps-check' }, src, 'A partnertörzs-források (linkek) is törlődjenek'),
         h('label', { class: 'ps-check', style: { marginTop: '6px' } }, b2b, 'A mentett partnerhalmazok és képviselő-fotók is törlődjenek')),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(false) }), h('button', { class: 'btn btn-dark', text: 'Visszaállítás', onclick: () => done(true) }))));
-    document.body.append(bg);
+    openModal(bg, () => done(false));
   });
   if (!ok) return;
   try {

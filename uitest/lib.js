@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const { startFtp } = require('./ftp');
 
 const ROOT = path.resolve(__dirname, '..');
 const TESTDATA = path.join(ROOT, 'internal', 'hirlevel', 'testdata');
@@ -33,7 +34,8 @@ function findBrowser() {
 // ---------------------------------------------------------------- hamis szolgáltatások
 
 const PM_TOKEN = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'; // kitalált
-const B2B_TOKENS = { B2B_HU: '0123456789abcdef0123456789abcdef', B2B_SK: 'fedcba9876543210fedcba9876543210' }; // kitalált
+const PM_SANDBOX = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff'; // kitalált
+const B2B_TOKENS = { B2B_HU: '0123456789abcdef0123456789abcdef', B2B_SK: 'fedcba9876543210fedcba9876543210', B2B_COM: '00112233445566778899aabbccddeeff' }; // kitalált
 
 // A cikktörzs: a minta 3 cikkéből 36 változat (más cikkszám és név), a képek a hamis szerverről.
 function buildFeed(base) {
@@ -54,15 +56,49 @@ function buildFeed(base) {
   return xml.replace(/<Termek>[\s\S]*<\/Termek>/, out.join('\n'));
 }
 
+// Külföldi cikktörzs (angol mezőnevek, tizedesvesszős árak) – ugyanaz a szerkezet, mint a valódiaké.
+function buildForeignFeed(base, code) {
+  const out = [];
+  for (let i = 1; i <= 5; i++) {
+    out.push(`<Product><Item_code>7000${i}</Item_code><Item_codeK>7000-${i}</Item_codeK><Product_name><![CDATA[${code.toUpperCase()} REEL ${i}]]></Product_name>
+<Main_product id="700${i}"><![CDATA[REEL]]></Main_product><Product_link>https://example.com/${code}/700${i}/</Product_link>
+<Category id="1"><![CDATA[Reels]]></Category><Subcategory id="2"><![CDATA[Spin]]></Subcategory><Brand_manufacturer><![CDATA[Teszt]]></Brand_manufacturer>
+<Wholesale_net_price>1${i},50</Wholesale_net_price><Wholesale_discount_net_price>0,00</Wholesale_discount_net_price><Retail_gross_price>2${i},90</Retail_gross_price>
+<Retail_discount_gross_price>0,00</Retail_discount_gross_price><On_stock>1</On_stock><Images><Image id="code">${base}/img/K${i}.JPG</Image></Images></Product>`);
+  }
+  return '<?xml version="1.0" encoding="utf-8"?>\n<xml>\n' + out.join('\n') + '\n</xml>';
+}
+
 function startFakes() {
-  const state = { requests: [], sent: [], streamHandling: 'Custom', failFeed: new Set(), badFeed: new Set(), b2bDown: false };
+  const state = {
+    requests: [], sent: [], streamHandling: 'Custom', failFeed: new Set(), badFeed: new Set(), b2bDown: false,
+    b2bStatus: 0, // ha nem 0: a partnertörzs-export ezzel a HTTP-kóddal válaszol
+    foreignFeed: new Set(), // ezek az országok a külföldi szerkezetű cikktörzset kapják
+    b2bLimit: 0, // ha nem 0: csak ennyi partner jön az exportban
+    b2bRemove: new Set(), // ezek az e-mail címek kimaradnak az exportból (leiratkoztak)
+    badImage: null, // RegExp: ezek a képek 404-et adnak
+    batches: [], // a Postmarkhoz érkezett kötegek: { n, token, action }
+    pmActions: [], // a következő kötegekre adott válasz: { status } = HTTP-hiba, { drop: true } = kapcsolatbontás
+    pmErrors: new Map(), // címzett → { code, message }: ennél a levélnél hibát ad
+    pmDelay: 0, // ennyi ms-ig tart egy köteg
+    files: null, // a /tarhely/ webcím fájljai (az FTP-szerver tartalma): út → Buffer
+  };
   const png = fs.readFileSync(path.join(ASSETS, 'energofish-mark-light.png'));
   const jpg = fs.readFileSync(path.join(ASSETS, 'cover-balaton-1200x660.jpg'));
   const b2b = {
     B2B_HU: fs.readFileSync(path.join(TESTDATA, 'webgalamb-lista-anon.json')),
     B2B_SK: fs.readFileSync(path.join(TESTDATA, 'b2b-minta.json')),
   };
-  let feed = null;
+  // nemzetközi célcsoport: a „Megye” mezőben ország áll
+  const lands = ['Germany', 'Germany', 'France', 'Brazil']; // a legtöbb Németországban: a földgömb afelé fordulva indul
+  b2b.B2B_COM = Buffer.from(JSON.stringify(JSON.parse(b2b.B2B_HU).slice(0, 40)
+    .map((p, i) => Object.assign({}, p, { Email_cim: `com${i + 1}@example.com`, Megye: lands[i % 4] }))));
+  const exportFor = g => {
+    if (!state.b2bLimit && !state.b2bRemove.size) return b2b[g];
+    const list = JSON.parse(b2b[g]).filter(p => !state.b2bRemove.has(p.Email_cim));
+    return Buffer.from(JSON.stringify(state.b2bLimit ? list.slice(0, state.b2bLimit) : list));
+  };
+  let feed = null, base = '';
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     state.requests.push(req.method + ' ' + u.pathname);
@@ -73,22 +109,30 @@ function startFakes() {
     const send = (code, type, body) => { res.writeHead(code, { 'Content-Type': type }); res.end(body); };
     if (u.pathname === '/export.json') {
       const g = u.searchParams.get('group');
+      if (state.b2bStatus) return send(state.b2bStatus, 'text/plain', 'hiba');
       if (state.b2bDown) return send(503, 'text/plain', 'karbantartás');
       if (!B2B_TOKENS[g] || u.searchParams.get('token') !== B2B_TOKENS[g]) return send(403, 'text/plain', 'forbidden');
-      return send(200, 'application/json', b2b[g]);
+      return send(200, 'application/json', exportFor(g));
     }
     let m = u.pathname.match(/^\/feed\/termekadatok_([a-z]+)\.xml$/);
     if (m) {
       if (state.failFeed.has(m[1])) return send(404, 'text/plain', 'nincs');
       if (state.badFeed.has(m[1])) return send(200, 'application/xml', '<?xml version="1.0"?><products><item/></products>');
-      return send(200, 'application/xml; charset=utf-8', feed);
+      return send(200, 'application/xml; charset=utf-8', state.foreignFeed.has(m[1]) ? buildForeignFeed(base, m[1]) : feed);
     }
+    if (u.pathname.startsWith('/tarhely/')) { // csak az látszik a weben, ami az FTP-re valóban felkerült
+      const f = state.files && state.files.get('/public_html/kepek/' + decodeURIComponent(u.pathname.slice(9)));
+      if (!f) return send(404, 'text/plain', 'nincs');
+      return send(200, /\.jpe?g$/i.test(u.pathname) ? 'image/jpeg' : 'image/png', f);
+    }
+    if (state.badImage && state.badImage.test(u.pathname)) return send(404, 'text/plain', 'nincs');
     if (u.pathname.startsWith('/img/') || u.pathname.startsWith('/kepek/')) {
       if (/\.jpe?g$/i.test(u.pathname)) return send(200, 'image/jpeg', jpg);
       return send(200, 'image/png', png);
     }
     if (u.pathname.startsWith('/pm/')) {
-      if (req.headers['x-postmark-server-token'] !== PM_TOKEN && req.headers['x-postmark-server-token'] !== 'POSTMARK_API_TEST') {
+      const token = req.headers['x-postmark-server-token'];
+      if (![PM_TOKEN, PM_SANDBOX, 'POSTMARK_API_TEST'].includes(token)) {
         return send(401, 'application/json', '{"ErrorCode":10,"Message":"Bad token"}');
       }
       const p = u.pathname.slice(3);
@@ -105,8 +149,19 @@ function startFakes() {
         req.on('data', c => { body += c; });
         req.on('end', () => {
           const msgs = JSON.parse(body || '[]');
-          state.sent.push(...msgs);
-          send(200, 'application/json', JSON.stringify(msgs.map((x, i) => ({ ErrorCode: 0, Message: 'OK', MessageID: 'm-' + state.sent.length + '-' + i, To: x.To, SubmittedAt: new Date().toISOString() }))));
+          const act = state.pmActions.shift() || {};
+          state.batches.push({ n: msgs.length, token, action: act });
+          if (act.drop) return req.socket.destroy(); // a kérés megérkezett, a válasz elveszett
+          if (act.status) return send(act.status, 'application/json', JSON.stringify({ ErrorCode: act.code || 0, Message: act.message || 'Internal error' }));
+          setTimeout(() => {
+            const res = msgs.map((x, i) => {
+              const e = state.pmErrors.get(x.To);
+              if (e) return { ErrorCode: e.code, Message: e.message };
+              state.sent.push(x);
+              return { ErrorCode: 0, Message: 'OK', MessageID: 'm-' + state.sent.length + '-' + i, To: x.To, SubmittedAt: new Date().toISOString() };
+            });
+            send(200, 'application/json', JSON.stringify(res));
+          }, state.pmDelay);
         });
         return;
       }
@@ -115,9 +170,9 @@ function startFakes() {
     send(404, 'text/plain', 'nincs');
   });
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => {
-    const base = 'http://127.0.0.1:' + server.address().port;
+    base = 'http://127.0.0.1:' + server.address().port;
     feed = buildFeed(base);
-    resolve({ server, base, state, close: () => new Promise(r => server.close(r)) });
+    resolve({ server, base, state, close: () => new Promise(r => { server.close(r); server.closeAllConnections(); }) });
   }));
 }
 
@@ -130,8 +185,8 @@ function freePort() {
   });
 }
 
-async function startApp(exe, work, fakes) {
-  const port = await freePort();
+async function startApp(exe, work, fakes, samePort) {
+  const port = samePort || await freePort();
   const cfg = path.join(work, 'beallitasok');
   const pick = path.join(work, 'valaszto');
   fs.mkdirSync(cfg, { recursive: true });
@@ -156,11 +211,21 @@ async function startApp(exe, work, fakes) {
   throw new Error('a program nem indult el: ' + out);
 }
 
+// A program szabályos leállítása (mint a „Kilépés a programból”), a folyamat végét megvárva.
+async function stopApp(app) {
+  const html = await fetch(app.url).then(r => r.text());
+  const token = html.match(/name="api-token" content="([^"]+)"/)[1];
+  await fetch(app.url + 'api/quit', { method: 'POST', headers: { 'X-Token': token, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+  for (let i = 0; i < 100 && app.proc.exitCode === null; i++) await new Promise(r => setTimeout(r, 100));
+  if (app.proc.exitCode === null) { app.proc.kill(); throw new Error('a program nem állt le'); }
+}
+
 // ---------------------------------------------------------------- tesztfuttató
 
 class Runner {
-  constructor(outDir) {
+  constructor(outDir, group) {
     this.outDir = outDir;
+    this.group = group;
     this.results = [];
     this.problems = []; // konzolhiba, lapfuttatási hiba, váratlan hibaüzenet, szerverhiba
     this.expectErrors = 0; // ennyi hibaüzenet (toast) várható a következő lépésben
@@ -177,6 +242,11 @@ class Runner {
     page.on('response', r => { if (r.status() >= 500 && r.url().includes('/api/')) this.problems.push(`szerverhiba ${r.status()}: ${r.url()}`); });
     page.on('dialog', d => { this.problems.push('váratlan böngészőablak: ' + d.message()); d.dismiss().catch(() => {}); });
   }
+  // hiba egy lépésen kívül (a csoport megszakadt, hiányzó lépés)
+  fail(name, error) {
+    this.results.push({ group: this.group, name, ok: false, ms: 0, error, problems: [], extra: true });
+    console.log(`HIBA [${this.group}] ${name}\n     ${String(error).split('\n').slice(0, 6).join('\n     ')}`);
+  }
   // opts.allow: ezek a (várt) problémák ennél a lépésnél nem hibák
   async step(name, fn, opts = {}) {
     const t0 = Date.now();
@@ -190,16 +260,21 @@ class Runner {
     await new Promise(r => setTimeout(r, 150)); // a lépés utolsó betöltései is beérjenek
     const extra = this.problems.slice(before).filter(p => !(opts.allow && opts.allow.test(p)));
     const ok = !err && extra.length === 0;
-    const r = { name, ok, ms: Date.now() - t0, error: err ? String(err.message || err).split('\n').slice(0, 6).join('\n') : '', problems: extra };
+    const r = { group: this.group, name, ok, ms: Date.now() - t0, error: err ? String(err.message || err).split('\n').slice(0, 6).join('\n') : '', problems: extra };
     if (!ok && this.page) {
-      const f = path.join(this.outDir, `hiba-${String(this.results.length + 1).padStart(2, '0')}.png`);
+      const f = path.join(this.outDir, `hiba-${this.group}-${String(this.results.length + 1).padStart(2, '0')}.png`);
       await this.page.screenshot({ path: f, fullPage: false }).catch(() => {});
       r.screenshot = f;
+      // a nyitva maradt ablakok ne buktassák meg a következő lépéseket is
+      for (let i = 0; i < 5 && await this.page.locator('.modal-bg').count().catch(() => 0); i++) {
+        await this.page.locator('.modal-bg').last().locator('.mf button').first().click({ timeout: 2000 }).catch(() => {});
+        await this.page.waitForTimeout(200);
+      }
     }
     this.results.push(r);
-    console.log(`${ok ? 'OK  ' : 'HIBA'} ${name} (${r.ms} ms)` + (ok ? '' : `\n     ${r.error}${extra.length ? '\n     ' + extra.join('\n     ') : ''}`));
+    console.log(`${ok ? 'OK  ' : 'HIBA'} [${this.group}] ${name} (${r.ms} ms)` + (ok ? '' : `\n     ${r.error.replace(/\n/g, '\n     ')}${extra.length ? '\n     ' + extra.join('\n     ') : ''}`));
     return ok;
   }
 }
 
-module.exports = { loadPlaywright, findBrowser, startFakes, startApp, Runner, PM_TOKEN, B2B_TOKENS, ROOT, TESTDATA };
+module.exports = { loadPlaywright, findBrowser, startFakes, startFtp, startApp, stopApp, Runner, PM_TOKEN, PM_SANDBOX, B2B_TOKENS, ROOT, TESTDATA };
