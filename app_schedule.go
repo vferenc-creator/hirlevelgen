@@ -96,19 +96,23 @@ func (a *App) saveSchedule(s *sendSchedule) error {
 }
 
 // scheduleView a felületnek (a rögzített tartalom és a címlista nélkül).
-func scheduleView(s *sendSchedule) map[string]any {
+func (a *App) scheduleView(s *sendSchedule) map[string]any {
 	if s == nil {
 		return nil
 	}
+	a.mu.Lock()
+	tpl := h.FindTemplate(a.tpls(), s.Template)
+	a.mu.Unlock()
 	return map[string]any{"at": s.At, "mode": s.Mode, "modeLabel": h.SendModeLabel(s.Mode), "campaign": s.Campaign,
 		"partners": len(s.Recipients), "letters": s.Letters, "template": s.Template, "products": len(h.SelectedProducts(s.Products)),
+		"items":   itemsText(tpl, s.Content, s.Products),
 		"created": s.Created, "status": s.Status, "message": s.Message, "finished": s.Finished}
 }
 
 func (a *App) apiScheduleStatus(w http.ResponseWriter, r *http.Request) (any, error) {
 	a.schedMu.Lock()
 	defer a.schedMu.Unlock()
-	return map[string]any{"schedule": scheduleView(a.loadSchedule())}, nil
+	return map[string]any{"schedule": a.scheduleView(a.loadSchedule())}, nil
 }
 
 // apiSchedule beütemezi a küldést (a felület előbb ellenőriz, mint az azonnali küldésnél).
@@ -167,7 +171,7 @@ func (a *App) apiSchedule(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, fmt.Errorf("az időzítés nem menthető: %v", err)
 	}
 	log.Printf("küldés beütemezve: %s, %s, %d partner, %d levél", at.Local().Format("2006-01-02 15:04"), s.Mode, len(ids), s.Letters)
-	return map[string]any{"schedule": scheduleView(s)}, nil
+	return map[string]any{"schedule": a.scheduleView(s)}, nil
 }
 
 // apiScheduleClear törli a várakozó időzítést, vagy nyugtázza a befejezett / elmaradt állapotot.

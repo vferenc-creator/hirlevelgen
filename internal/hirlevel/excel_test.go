@@ -207,8 +207,8 @@ func TestBuildPerPartner(t *testing.T) {
 			if p.RepPhoto == "" && !strings.Contains(html, ">"+Initials(p.RepName)+"</td>") {
 				t.Errorf("%s/%s: nincs monogram", tpl.ID, p.Email)
 			}
-			if !strings.Contains(html, "6 termék") {
-				t.Errorf("%s: a {termekszam} nem cserélődött", tpl.ID)
+			if want := map[bool]string{true: "6 termék", false: "3 hír"}[tpl.HasOffer]; !strings.Contains(html, want) {
+				t.Errorf("%s: a {termekszam} / {hirszam} nem cserélődött", tpl.ID)
 			}
 			if tpl.HasPoll && !strings.Contains(html, "partner="+strings.ReplaceAll(p.Email, "@", "%40")) {
 				t.Errorf("%s: a kérdés linkjében nincs partner", tpl.ID)

@@ -58,9 +58,12 @@ func CollectImageTargets(c Content, products []Product, partners []Partner, tpl 
 	d := Build(c, products, &SamplePartner, tpl, "")
 	add(ImageTarget{URL: d.Values["cover.image"], Where: "Borítókép", Kind: "cover", Key: "cover.image", Index: -1})
 	add(ImageTarget{URL: d.Values["note.signer.portrait"], Where: "Aláíró portréja", Kind: "portrait", Key: "note.signer.portrait", Index: -1})
+	for i, it := range d.News {
+		add(ImageTarget{URL: it["image"], Where: fmt.Sprintf("%d. hír", i+1), Kind: "news", Key: "news", Index: -1})
+	}
 	sel := 0
 	for i, p := range products {
-		if !p.On {
+		if !p.On || sel >= len(d.Items) {
 			continue
 		}
 		it := d.Items[sel]

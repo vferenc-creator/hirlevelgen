@@ -42,6 +42,8 @@ func Build(c Content, products []Product, p *Partner, tpl *Template, assetsFallb
 
 	tokens := PartnerTokens(p)
 	tokens["termekszam"] = strconv.Itoa(len(sel))
+	news := SelectedNews(c)
+	tokens["hirszam"] = strconv.Itoa(len(news))
 	tokens["assets"] = assets
 
 	values := make(map[string]string, len(Fields)+32)
@@ -112,6 +114,7 @@ func Build(c Content, products []Product, p *Partner, tpl *Template, assetsFallb
 		login = LoginParam(p)
 	}
 	values["offer.more.url"] = AddLogin(AppendParams(values["offer.more.url"], params), login)
+	values["news.more.url"] = AddLogin(AppendParams(values["news.more.url"], params), login)
 
 	// partnerenkénti felülírások az Excelből (oszlopfejléc = sablonkulcs)
 	for k, v := range p.Overrides {
@@ -129,13 +132,21 @@ func Build(c Content, products []Product, p *Partner, tpl *Template, assetsFallb
 		values["footer.unsubscribe.url"] = u
 	}
 
+	rd := &RenderData{Values: values}
+	if tpl != nil && tpl.HasNews {
+		rd.News = buildNews(news, values, params, login)
+	}
+	if tpl != nil && !tpl.HasOffer {
+		return rd // termék nélküli sablon
+	}
 	items := make([]map[string]string, 0, len(sel))
 	for _, pr := range sel {
 		it := BuildItem(c, pr, tokens, params)
 		it["url"] = AddLogin(it["url"], login)
 		items = append(items, it)
 	}
-	return &RenderData{Values: values, Items: items}
+	rd.Items = items
+	return rd
 }
 
 // SignerRepKey a Személyes levél kapcsolója ("1" = a partner területi képviselője írja alá).

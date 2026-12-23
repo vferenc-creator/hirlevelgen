@@ -1,5 +1,10 @@
 package hirlevel
 
+import (
+	"slices"
+	"strings"
+)
+
 // Field a közös (nem partnerenkénti) tartalom egy mezője. A lista vezérli a
 // felület űrlapját, a validálást és a JSON import/exportot is.
 type Field struct {
@@ -32,6 +37,7 @@ var Groups = []Group{
 	{ID: "borito", Title: "Borító", Icon: "image", Desc: "A nagy borítókép és a főcím blokkja."},
 	{ID: "level", Title: "Személyes levél", Icon: "pen", Desc: "Megszólítás és a vezetői levél. A megszólítás partnerenként töltődik ki."},
 	{ID: "ajanlat", Title: "Ajánlat", Icon: "grid", Desc: "Az ajánlatblokk szövegei. Maguk a termékek a Termékek fülön vannak."},
+	{ID: "hirek", Title: "Hírek", Icon: "news", Desc: "A hírblokk közös szövegei. Maguk a hírek a Hírek lépésben vannak."},
 	{ID: "kerdes", Title: "Egy kérdés", Icon: "poll", Poll: true, Desc: "Csak a kérdés-blokkos (hozzáadott) sablonokban. Üres kérdésnél a blokk elmarad."},
 	{ID: "kepviselo", Title: "Képviselő-blokk", Icon: "user", Desc: "A képviselő neve, fotója és elérhetősége a partnertörzsből jön, itt a közös szövegek vannak."},
 	{ID: "lablec", Title: "Lábléc és közösségi linkek", Icon: "footer", Desc: "Cégadatok, leiratkozás, közösségi oldalak."},
@@ -70,6 +76,8 @@ var Fields = []Field{
 	{Key: "cover.meta.readingTime", Label: "Olvasási idő", Group: "borito", Kind: "text", Required: true, Soft: 28, Half: true},
 	{Key: "cover.meta.items", Label: "Termékszám felirat", Group: "borito", Kind: "text", Required: true, Soft: 16, Half: true, Tokens: true,
 		Help: "A {termekszam} a kiválasztott termékek számára cserélődik."},
+	{Key: "news.count", Label: "Hírek száma felirat", Group: "borito", Kind: "text", Required: true, Soft: 16, Half: true, Tokens: true,
+		Help: "A {hirszam} a levélbe kerülő hírek számára cserélődik."},
 	{Key: "cover.meta.poll", Label: "Kérdés felirat", Group: "borito", Kind: "text", Soft: 16, Half: true, Poll: true},
 
 	// --- Személyes levél ---
@@ -93,6 +101,16 @@ var Fields = []Field{
 		Help: "Ha a termék saját feliratot kap a Termékek lépésben, az az erősebb."},
 	{Key: "offer.more", Label: "„Teljes ajánlat” link felirata", Group: "ajanlat", Kind: "text", Soft: 60},
 	{Key: "offer.more.url", Label: "„Teljes ajánlat” link címe", Group: "ajanlat", Kind: "url", Tokens: true,
+		Help: "Üresen hagyva a link elmarad."},
+
+	// --- Hírek (csak a híreket tartalmazó sablonoknál látszik; maguk a hírek: newsFields) ---
+	{Key: "news.label", Label: "Blokk címkéje", Group: "hirek", Kind: "text", Required: true, Soft: 40, Half: true},
+	{Key: "news.badge", Label: "Jelvény (jobbra fent)", Group: "hirek", Kind: "text", Soft: 30, Half: true, Tokens: true},
+	{Key: "news.intro", Label: "Bevezető mondat", Group: "hirek", Kind: "textarea", Soft: 160, Tokens: true},
+	{Key: "news.cta", Label: "Gombfelirat a híreken", Group: "hirek", Kind: "text", Required: true, Soft: 24, Half: true,
+		Help: "Ha egy hír saját feliratot kap a Hírek lépésben, az az erősebb. Link nélküli hírnél nincs gomb."},
+	{Key: "news.more", Label: "„Minden hír” link felirata", Group: "hirek", Kind: "text", Soft: 60},
+	{Key: "news.more.url", Label: "„Minden hír” link címe", Group: "hirek", Kind: "url", Tokens: true,
 		Help: "Üresen hagyva a link elmarad."},
 
 	// --- Egy kérdés (csak kérdés-blokkos, hozzáadott sablonnál látszik) ---
@@ -134,7 +152,7 @@ var Fields = []Field{
 		Help: "Ha a terméknél üres a gomb link, ez lesz. A {cikkszam} a cikkszámra cserélődik."},
 	{Key: "offer.linkParams", Label: "Link-kiegészítés (UTM-paraméterek)", Group: "halado", Kind: "text", Tokens: true,
 		Placeholder: "utm_source=hirlevel&utm_medium=email&utm_campaign=2026-10",
-		Help:        "A termék- és „teljes ajánlat” linkek végére fűzi a program. Üresen hagyva nem módosít."},
+		Help:        "A termék-, hír- és „teljes ajánlat” linkek végére fűzi a program. Üresen hagyva nem módosít."},
 	// a Termékek lépés kapcsolója (nem jelenik meg a Közös tartalom csoportjaiban): "1" = be
 	{Key: AutoLoginKey, Label: "Automatikus bejelentkezés a linkekben", Group: "kapcsolo", Kind: "text"},
 	// a képtár kapcsolója (FTP-beállítások): "1" = a WEBP képek maradnak a levélben (nincs PNG-csere)
@@ -154,7 +172,23 @@ func FieldByKey(key string) *Field {
 }
 
 // UsedIn megadja, hogy a mező szerepel-e az adott sablonban.
-func (f *Field) UsedIn(t *Template) bool { return !f.Poll || t == nil || t.HasPoll }
+func (f *Field) UsedIn(t *Template) bool {
+	news := strings.HasPrefix(f.Key, "news.")
+	if t == nil {
+		return !news
+	}
+	switch {
+	case f.Poll:
+		return t.HasPoll
+	case news:
+		return t.HasNews
+	case f.Key == "offer.linkParams" || f.Group == "kapcsolo":
+		return true // a hírek linkjeire is érvényes
+	case strings.HasPrefix(f.Key, "offer.") || f.Key == "cover.meta.items":
+		return t.HasOffer || slices.Contains(t.Keys, f.Key)
+	}
+	return true
+}
 
 // IsURLKind igaz, ha a mező értéke link vagy kép címe.
 func (f *Field) IsURLKind() bool { return f.Kind == "url" || f.Kind == "image" }
@@ -169,6 +203,7 @@ var TemplateInfos = []Template{
 	{ID: "v6-osz-avar", Short: "v6", Name: "Ősz (avar)", Desc: "Őszi színek: sötétbarna borító, krém lap, rozsda képviselő-blokk, levél ikonok."},
 	{ID: "v6-tel", Short: "v6t", Name: "Tél", Desc: "Téli színek: mélyvíz-kék lemez, hósáv a borító alatt, jégkristály ornamens, arany él."},
 	{ID: "v9-kiarusitas", Short: "v9", Name: "Kiárusítás", Desc: "Raktári szállítólevél: beton-szürke lap, figyelmeztető szalag, készletkártyák, bélyegző."},
+	{ID: "v10-hirek", Short: "v10", Name: "Hírek", Desc: "Csak hírek, termékek nélkül: egy kiemelt hír nagy képpel, alatta a többi kártyán. A Sötét lemez stílusában."},
 }
 
 // Partner-változók (a felületen beszúrható tokenek).
@@ -186,5 +221,6 @@ var Tokens = []TokenInfo{
 	{"{kepviselo_telefon}", "Képviselő telefonszáma"},
 	{"{terulet}", "Képviselő területe"},
 	{"{termekszam}", "Kiválasztott termékek száma"},
+	{"{hirszam}", "A levélbe kerülő hírek száma"},
 	{"{assets}", "Képtár webcíme"},
 }

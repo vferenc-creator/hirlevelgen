@@ -273,6 +273,10 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
 .pcard .field label{font-size:12px}
 .pcard .inp{padding:7px 10px}
 
+.ncard>div{min-width:0}
+.ncard .field[data-key$=".title"] .field-top{margin-right:36px}
+.n-lead{font-size:12px;color:var(--muted);margin:2px 40px 10px 0}
+
 /* ---------- Ellenőrzés ---------- */
 .status-banner{display:flex;align-items:center;gap:18px;padding:22px;border-radius:var(--r-lg);margin-bottom:18px;color:#fff;background:var(--ink) url(img/contour-band.png) right center/auto 180% no-repeat}
 .status-banner .big{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;flex:none}

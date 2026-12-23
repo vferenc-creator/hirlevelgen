@@ -2,7 +2,7 @@
 
 Ez a fájl a fejlesztés közös memóriája: minden új Claude-munkamenet ebből indul. Minden lezárt
 feladat után bővítendő (8. fejezet: történet, 9.: tanulságok, 11.: nyitott ügyek).
-Utolsó frissítés: 2026-12-23 (kiadott verzió: **1.4.49**, felhasználói dokumentáció: **v1.6**; helyi kiadás: `release.ps1`).
+Utolsó frissítés: 2026-12-23 (kiadott verzió: **1.4.49**, felhasználói dokumentáció: **v1.7**; helyi kiadás: `release.ps1`).
 
 ---
 
@@ -133,6 +133,7 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 
 | Fájl | Tartalom |
 |---|---|
+| `news.go` | hírek (v10 sablon): `news.items.<n>.<mező>` kulcsok a közös tartalomban (max. 8, `on` = "1"/"0"/üres), mintahírek, `ValidateNews`, `buildNews`; `Template.HasNews` / `HasOffer` / `Unused` (a sablon által nem használt mezők) vezérli a felületet és az ellenőrzést (`ValidateItems`) |
 | `engine.go`, `convert.go`, `templates.go`, `library.go` | sablonmotor (`{{kulcs}}`, `{{#grid}}`, `{{#if}}`), tervezői sablon → rácsos sablon átalakítás (rács felismerése `<div class="tile"` + MSO elválasztók), `TemplateInfos`, sablontár (beépített + hozzáadott, felülírás, `beepitett-sablonok.rev` → régi felülírók átnevezése `<id>-korabbi`-ra) |
 | `schema.go`, `content.go` | mezők (csoportok, korlátok; rejtett kapcsolók `Group: "kapcsolo"`: `offer.autoLogin`, `assets.keepWebp`, `note.signerRep`), alapértelmezett tartalom, `Normalize` |
 | `build.go` | partnerenkénti adatkészítés: auto-login (`AutoLoginKey`, `OwnDomain`, `AddLogin`), aláíró képviselő (`SignerRepKey`) |
@@ -202,6 +203,11 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   `v2-waterside`, `v6-osz-avar`, `v6-tel` (Tél, `v6t`), `v9-kiarusitas`. A v4 (kérdés-blokkos
   Partnerjelentés) 1.4.27-ben kikerült; a kérdés-blokk kezelése hozzáadott sablonokhoz megmaradt
   (`testdata/kerdes-sablon.html`).
+- **Sablontípusok (a felhasználó terve, 2026-12-23, négy külön lépésben, mindegyik végén képeket kér a dizájnról):**
+  1. **Hírek** (`v10-hirek`, 1.4.50) – kész; 2. **Bejelentés** (egy téma + meghívó: időpont, helyszín); 3. **Akció**
+  (cserélhető kép / szín: Black Friday, karácsony); 4. **Tájékoztató** (rövid szöveg, köszöntő). Mind a meglévő
+  alapstílushoz illeszkedik, itt a repóban készül (nem Claude Design), a v1 fejlécével és láblécével. A Word-dokumentáció
+  új ábrái a negyedik után, egyszerre készülnek. A minta: `testdata/tartalom-<id>.json` + `testdata/elonezet/<id>.html`.
 - **Alapelv (a felhasználó döntése, 2026-10-28):** a sablon **magától** reszponzív, az app **nem nyúl a HTML
   felépítéséhez**, csak kitölt (változók, cikkek). Asztalon 3 oszlop, telefonon 1. Az 1.4.36–1.4.38-as
   app-oldali rács- és gombjavítások 1.4.41-ben kikerültek.
@@ -303,6 +309,8 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
+- **2026-12-23 · 1.4.50 (készül)** – Hírek sablon (v10), a 3. lépés sablonfüggő (Hírek / Termékek), `{{#each}}` blokk a
+  sablonmotorban, termék nélküli küldés; `uitest/scenarios/20-hirek.js`. Dok. 1.7.
 - **2026-12-23 · 1.4.49** – (a felhasználó döntése: „legyen úgy, ahogy szerinted jobb”) Postmark 5xx-nél nincs
   automatikus újraküldés: a küldés megáll, a köteg bizonytalan; a felhasználó az Ellenőrzés kártyán oldhatja fel
   (`ReleaseUncertain`, naplókód -2, `/api/postmark/log/release`). A kézzel kivett partnerek megmaradnak

@@ -77,7 +77,7 @@ module.exports = async ctx => {
     await h.modal().getByRole('button', { name: 'Rendben' }).click();
     h.assert.deepStrictEqual((await customs()).length, 3);
     await removeCustoms();
-    h.assert.strictEqual(await page.evaluate(() => S.templates.length), 5, 'a beépített sablonok nem tértek vissza');
+    h.assert.strictEqual(await page.evaluate(() => S.templates.length), 6, 'a beépített sablonok nem tértek vissza');
     await h.toasts();
   });
 

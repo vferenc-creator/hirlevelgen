@@ -13,11 +13,15 @@ func TestConvertBuiltins(t *testing.T) {
 			t.Fatal(err)
 		}
 		conv, ci := Convert(string(raw))
-		if !ci.Grid || ci.GridCols != 3 || !ci.Photo || ci.FixedSlots != 0 || len(ci.Notes) > 0 {
+		grid := strings.Contains(string(raw), "{{offer.items.")
+		if ci.Grid != grid || (grid && ci.GridCols != 3) || !ci.Photo || ci.FixedSlots != 0 || len(ci.Notes) > 0 {
 			t.Errorf("%s: %+v", info.ID, ci)
 		}
 		for _, want := range []string{"{{#grid offer.items:3}}", "{{#if rep.photo}}", "{{#if rep.phone.url}}", "{{#if rep.email.url}}",
 			"{{#if utility.browserLink.url}}", "{{#if offer.more.url}}", "{{#if social.tiktok.url}}"} {
+			if !grid && strings.Contains(want, " offer.") {
+				continue // termék nélküli (híres) sablon
+			}
 			if !strings.Contains(conv, want) {
 				t.Errorf("%s: hiányzik %s", info.ID, want)
 			}

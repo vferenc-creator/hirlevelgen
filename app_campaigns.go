@@ -46,12 +46,25 @@ type campaignInfo struct {
 	Template   string    `json:"template"`
 	Subject    string    `json:"subject"`
 	Products   int       `json:"products"`
+	Items      string    `json:"items"` // ami a levélben van: „6 termék” vagy „3 hír”
 	PartnerSet string    `json:"partnerSet"`
 	SendName   string    `json:"sendName,omitempty"`
 	Current    bool      `json:"current"`
 }
 
 const maxCampaignName = 120
+
+// itemsText a levél elemei a sablon szerint: „6 termék”, „3 hír”.
+func itemsText(t *h.Template, c h.Content, products []h.Product) string {
+	var out []string
+	if t != nil && t.HasNews {
+		out = append(out, fmt.Sprintf("%d hír", len(h.SelectedNews(c))))
+	}
+	if t == nil || t.HasOffer {
+		out = append(out, fmt.Sprintf("%d termék", len(h.SelectedProducts(products))))
+	}
+	return strings.Join(out, ", ")
+}
 
 var campaignIDRx = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}-[0-9a-f]{4}$`)
 
@@ -160,7 +173,8 @@ func (a *App) listCampaigns() ([]campaignInfo, error) {
 			continue
 		}
 		info := campaignInfo{ID: c.ID, Name: c.Name, Created: c.Created, Updated: c.Updated, Template: c.Template,
-			Subject: c.Content["meta.subject"], Products: len(h.SelectedProducts(c.Products)), SendName: c.SendName, Current: c.ID == current}
+			Subject: c.Content["meta.subject"], Products: len(h.SelectedProducts(c.Products)), SendName: c.SendName, Current: c.ID == current,
+			Items: itemsText(h.FindTemplate(tpls, c.Template), c.Content, c.Products)}
 		if t := h.FindTemplate(tpls, c.Template); t != nil {
 			info.Template = t.Name
 		}

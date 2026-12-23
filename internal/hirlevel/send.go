@@ -215,7 +215,7 @@ func BuildSendPlan(in SendInput) *SendPlan {
 	if !(strings.HasPrefix(base, "https://") || strings.HasPrefix(base, "http://")) {
 		errf("A képtár webcíme (Alapadatok › Képtár webcíme) üres vagy nem webcím. Kiküldéshez a képeket fel kell tölteni egy https tárhelyre – a levelek nem tartalmazhatnak helyi vagy beágyazott (cid:) képet.")
 	}
-	for _, is := range append(ValidateContent(in.Content, in.Products, in.Tpl), ValidateProducts(in.Content, in.Products)...) {
+	for _, is := range append(ValidateContent(in.Content, in.Products, in.Tpl), ValidateItems(in.Content, in.Products, in.Tpl)...) {
 		if is.Level == LevelError {
 			errf("Tartalmi hiba: %s", is.Message)
 		}

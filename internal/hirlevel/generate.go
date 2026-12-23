@@ -97,7 +97,7 @@ func Generate(assets fs.FS, tpl *Template, c Content, products []Product, partne
 	if strings.TrimSpace(opt.OutputDir) == "" {
 		return nil, errors.New("nincs megadva kimeneti mappa")
 	}
-	for _, is := range append(ValidateContent(c, products, tpl), ValidateProducts(c, products)...) {
+	for _, is := range append(ValidateContent(c, products, tpl), ValidateItems(c, products, tpl)...) {
 		if is.Level == LevelError {
 			return nil, fmt.Errorf("a tartalomban hiba van: %s", is.Message)
 		}
@@ -434,9 +434,30 @@ func BuildText(d *RenderData, tpl *Template) string {
 	line(v["note.signer.name"])
 	line(v["note.signer.title"])
 	gap()
-	line(strings.ToUpper(v["offer.label"]), "·", v["offer.badge"])
-	line(v["offer.intro"])
-	gap()
+	if len(d.News) > 0 {
+		line(strings.ToUpper(v["news.label"]))
+		line(v["news.intro"])
+		gap()
+		for _, it := range d.News {
+			line("•", it["title"])
+			if it["text"] != "" {
+				line(it["text"])
+			}
+			if it["url"] != "" {
+				line(it["cta"]+":", it["url"])
+			}
+			gap()
+		}
+		if v["news.more.url"] != "" {
+			line(v["news.more"]+":", v["news.more.url"])
+			gap()
+		}
+	}
+	if len(d.Items) > 0 || tpl == nil || tpl.HasOffer {
+		line(strings.ToUpper(v["offer.label"]), "·", v["offer.badge"])
+		line(v["offer.intro"])
+		gap()
+	}
 	for _, it := range d.Items {
 		line("•", it["name"], "("+it["code"]+")")
 		if it["desc"] != "" {
@@ -448,7 +469,7 @@ func BuildText(d *RenderData, tpl *Template) string {
 		b.WriteString("  " + it["cta"] + ": " + it["url"] + "\n")
 		gap()
 	}
-	if v["offer.more.url"] != "" {
+	if v["offer.more.url"] != "" && (tpl == nil || tpl.HasOffer) {
 		line(v["offer.more"], v["offer.more.url"])
 		gap()
 	}

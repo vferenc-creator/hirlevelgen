@@ -11,11 +11,12 @@ import (
 
 // itemFields a terméktégla mezői ({{item.x}} / {{offer.items.N.x}}).
 var itemFields = map[string]bool{"url": true, "image": true, "imageAlt": true, "code": true, "name": true,
-	"desc": true, "price": true, "deal": true, "cta": true}
+	"desc": true, "price": true, "deal": true, "cta": true,
+	"label": true, "title": true, "text": true, "first": true} // (az utolsó négy a híreké)
 
 // partnerKeys a partnerenként kitöltött kulcsok.
 var partnerKeys = []string{"rep.name", "rep.initials", "rep.photo", "rep.region", "rep.phone", "rep.phone.url",
-	"rep.email", "rep.email.url", "assets.base", "offer.items"}
+	"rep.email", "rep.email.url", "assets.base", "offer.items", newsItemsKey}
 
 var slotKeyRe = regexp.MustCompile(`^offer\.items\.\d+\.(\w+)$`)
 
@@ -65,6 +66,18 @@ func NewTemplate(id, raw string) (*Template, error) {
 	for _, k := range keys {
 		if k == "poll.question" {
 			t.HasPoll = true
+		}
+		if k == newsItemsKey {
+			t.HasNews = true
+		}
+		if strings.HasPrefix(k, "offer.items") {
+			t.HasOffer = true
+		}
+	}
+	t.Unused = []string{}
+	for i := range Fields {
+		if !Fields[i].UsedIn(t) {
+			t.Unused = append(t.Unused, Fields[i].Key)
 		}
 	}
 	seen := map[string]bool{}

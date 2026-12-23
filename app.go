@@ -545,7 +545,7 @@ func (a *App) excelViewLocked() *excelView {
 func (a *App) contentIssuesLocked() []h.Issue {
 	tpl := a.template()
 	out := h.ValidateContentFor(a.state.Content, a.state.Products, tpl, a.knownTokensLocked())
-	return append(out, h.ValidateProducts(a.state.Content, a.state.Products)...)
+	return append(out, h.ValidateItems(a.state.Content, a.state.Products, tpl)...)
 }
 
 type issuesView struct {

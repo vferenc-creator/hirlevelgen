@@ -185,6 +185,16 @@ A Gmail a kb. 100 KB-nál nagyobb levelet levágja („Az üzenet le van vágva�
 
 A termékek a webshop cikktörzséből kerülnek a hírlevélbe, felülről lefelé a *Termékek* lépés sorrendjében. A rács asztali nézetben 3 oszlopos, ezért **3, 6 vagy 9 termék** mutat a legjobban. Termékképnek fehér hátterű, legalább 260 px-es JPG/PNG a jó (a WEBP-t az Outlook nem jeleníti meg).
 
+## Hírek (1.4.50)
+
+A **Hírek (v10)** sablon termékek helyett híreket tartalmaz. Ha ezt választod, a 3. lépés neve *Hírek* lesz:
+
+- **Új hír** – legfeljebb 8 hír, felülről lefelé a levél sorrendjében. Az **első bekapcsolt hír a kiemelt**: nagy képpel, narancs gombbal jelenik meg.
+- **Mezők:** cím (kötelező), szöveg, kép, a kép helyettesítő szövege, link, rovat (a cím feletti kis felirat), gombfelirat. Kép nélkül a szöveg tölti ki a kártyát, link nélkül a gomb elmarad.
+- **Kép:** a kiemelt hírhez fekvő, 1200 px széles; a többihez négyzetes vagy 4:3 arányú, legalább 600 px széles.
+- Új hírlevélben három **mintahír** áll; amíg valamelyik nincs átírva vagy törölve, a program figyelmeztet.
+- A blokk közös szövegei (címke, bevezető, „Minden hír” link) a *Tartalom* lépés **Hírek** csoportjában vannak. A `{hirszam}` változó a levélbe kerülő hírek száma.
+
 ### Új termék a cikktörzsből (1.2)
 
 A *Termékek* lépés **Új termék** gombja a webshop friss cikktörzsében keres
@@ -277,6 +287,8 @@ A program ellenőrzi a sablont: ismeretlen `{{mezőt}}` használó fájlt nem ve
 ## Változások
 
 A verziószám a kiadás száma (`v1.4.<build>`): ugyanez látszik a programban, a kiadás címében és a Windows-fájltulajdonságokban. (A régebbi, 1.4.1–1.4.15 belső számokat ez a lista már a kiadás számával mutatja.)
+
+**1.4.50** – **Új sablontípus: Hírek (v10)** – csak hírekből álló levél, termékek nélkül, a Sötét lemez stílusában: egy kiemelt hír nagy képpel, alatta a többi kártyán. Ennél a sablonnál a 3. lépés neve *Hírek*: legfeljebb 8 hír vehető fel (cím, szöveg, kép, link, rovat, gombfelirat), sorba rendezhető, kikapcsolható; kép és link nélkül is működik. Termék ilyenkor nem kell a generáláshoz és a küldéshez, a felvett termékek megmaradnak a termékes sablonokhoz. A hírek a kampányokba, az időzített küldésbe és az átvitelbe is bekerülnek. A Tartalom lépés csak azokat a mezőket mutatja, amelyeket a választott sablon használ.
 
 **1.4.49** – **Küldés:** ha a Postmark szerverhibát (5xx) ad, a küldés azonnal megáll, és a program nem küldi újra magától a köteget – eddig ötször újrapróbálta, és ha a Postmark a hiba ellenére átvette a leveleket, a partnerek kétszer kaphatták meg. Az érintett levelek „bizonytalan” jelölést kapnak; ha a Postmark *Activity* oldalán látszik, hogy nem mentek ki, az Ellenőrzés eredménye kártya új gombjával újraküldhetők. **Partnerek:** a listában kézzel kivett partnereket a program megjegyzi: újraindítás, frissítés és a kampány újranyitása után is kivéve maradnak (a fájlokba e-mail cím nem kerül, csak annak kivonata). Másik halmaz betöltésekor mindenki kijelölt.
 

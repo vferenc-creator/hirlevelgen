@@ -110,6 +110,26 @@ Energofish_Partner_Newsletter_Design_v1-sotet-lemez.zip
 | `offer.items.N.cta` | szöveg | ✓ | ✓ | Gombfelirat, pl. „Rendelés” |
 | `offer.more` / `.url` | link | ✓ | ✓ | A teljes ajánlat linkje |
 
+### Hírek (csak híres sablonban, pl. v10-hirek)
+
+A sablon a híreket egyetlen ismétlődő blokkal írja le; a blokkon belül `{{item.mező}}` áll:
+
+```html
+{{#each news.items}} … {{#if item.first}} kiemelt hír {{else}} kártya {{/if}} … {{/each}}
+```
+
+| Kulcs | Tartalom |
+|---|---|
+| `news.label`, `news.badge`, `news.intro` | a blokk címkéje, jelvénye, bevezető mondata |
+| `news.count` | „{hirszam} hír” a borító alatti sorban |
+| `news.more`, `news.more.url` | „Minden hír” link (üres címnél elmarad: `{{#if news.more.url}}`) |
+| `item.title`, `item.text`, `item.label` | cím, szöveg, rovat |
+| `item.image`, `item.imageAlt` | kép; üres is lehet: `{{#if item.image}}` |
+| `item.url`, `item.cta` | link és gombfelirat; link nélkül a gomb elmarad: `{{#if item.url}}` |
+| `item.first` | csak az első hírnél igaz |
+
+A tartalom-fájlban: `news.items.1.title` … `news.items.8.cta`, a hír `on` mezője `"1"` (a levélben) vagy `"0"`. Ha a sablonban nincs `offer.items`, a program nem kér terméket.
+
 ### Képviselő (címzettenként)
 | Kulcs | Típus | v1 | v2 |
 |---|---|:-:|:-:|

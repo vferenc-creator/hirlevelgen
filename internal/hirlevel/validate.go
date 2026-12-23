@@ -14,6 +14,7 @@ const (
 
 	ScopeContent = "content"
 	ScopeProduct = "product"
+	ScopeNews    = "news"
 	ScopePartner = "partner"
 	ScopeExcel   = "excel"
 	ScopeImage   = "image"
@@ -110,6 +111,7 @@ func ValidateContentFor(c Content, products []Product, tpl *Template, known map[
 		}
 	}
 	sample["termekszam"] = fmt.Sprint(len(SelectedProducts(products)))
+	sample["hirszam"] = fmt.Sprint(len(SelectedNews(c)))
 	sample["assets"] = "https://pelda.hu/assets"
 	sample["cikkszam"] = "T00000"
 
@@ -118,7 +120,7 @@ func ValidateContentFor(c Content, products []Product, tpl *Template, known map[
 
 	for i := range Fields {
 		f := &Fields[i]
-		if !f.UsedIn(tpl) {
+		if !f.UsedIn(tpl) || f.Group == newsItemGroup {
 			continue
 		}
 		v := strings.TrimSpace(c[f.Key])
@@ -195,6 +197,18 @@ func ValidateContentFor(c Content, products []Product, tpl *Template, known map[
 		if answers < 2 {
 			add(LevelError, "poll.answers.1", "A kérdéshez legalább 2 válasz kell (vagy töröld a kérdést a blokk elhagyásához).")
 		}
+	}
+	return out
+}
+
+// ValidateItems a sablon elemeit ellenőrzi: a termékeket és a híreket, amelyiket a sablon használja.
+func ValidateItems(c Content, products []Product, tpl *Template) []Issue {
+	var out []Issue
+	if tpl != nil && tpl.HasNews {
+		out = ValidateNews(c)
+	}
+	if tpl == nil || tpl.HasOffer {
+		out = append(out, ValidateProducts(c, products)...)
 	}
 	return out
 }

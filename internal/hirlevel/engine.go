@@ -9,10 +9,12 @@ import (
 )
 
 // A sablonok {{kulcs}} helyőrzőket használnak (lásd docs/MEZOK-ES-GENERATOR.md),
-// kiegészítve három blokkal:
+// kiegészítve négy blokkal:
 //
 //	{{#if kulcs}} … {{else}} … {{/if}}   – feltételes rész (nem üres érték = igaz)
 //	{{#grid offer.items:3}} … {{/grid}}  – terméktégla-rács, a téglán belül {{item.mező}}
+//	{{#each news.items}} … {{/each}}     – a hírek egymás alatt, a híren belül {{item.mező}};
+//	                                       az első hírnél az item.first igaz
 //
 // A rács a téglák közé az Outlook (MSO) táblázat-elválasztókat teszi; a „:3” az egy
 // sorba kerülő téglák száma (elhagyva 3).
@@ -24,12 +26,13 @@ const (
 	nodeVar
 	nodeIf
 	nodeGrid
+	nodeEach
 )
 
 type node struct {
 	kind     nodeKind
 	text     string // nodeText
-	key      string // nodeVar, nodeIf, nodeGrid
+	key      string // nodeVar, nodeIf, nodeGrid, nodeEach
 	cols     int    // nodeGrid: téglák soronként (Outlook)
 	then     []node
 	otherwis []node
@@ -42,6 +45,9 @@ type Template struct {
 	Name       string   `json:"name"`                 // pl. "Partnerjelentés"
 	Desc       string   `json:"desc"`                 // rövid leírás a felületre
 	HasPoll    bool     `json:"hasPoll"`              // van-e „Egy kérdés” blokk
+	HasOffer   bool     `json:"hasOffer"`             // vannak-e benne termékek
+	HasNews    bool     `json:"hasNews"`              // vannak-e benne hírek
+	Unused     []string `json:"unused"`               // a közös tartalom mezői, amelyeket ez a sablon nem használ
 	Builtin    bool     `json:"builtin"`              // a programba épített sablon
 	Custom     bool     `json:"custom"`               // felhasználó által hozzáadott
 	Overrides  bool     `json:"overrides,omitempty"`  // egyedi sablon, amely egy beépítettet frissít
@@ -58,7 +64,7 @@ type Template struct {
 	nodes      []node
 }
 
-var tagRe = regexp.MustCompile(`\{\{\s*(#if|#grid|else|/if|/grid)?\s*([\w.:]*)\s*\}\}`)
+var tagRe = regexp.MustCompile(`\{\{\s*(#if|#grid|#each|else|/if|/grid|/each)?\s*([\w.:]*)\s*\}\}`)
 
 // ParseTemplate feldolgozza a sablon szövegét.
 func ParseTemplate(src string) ([]node, []string, error) {
@@ -97,12 +103,15 @@ func ParseTemplate(src string) ([]node, []string, error) {
 			}
 			keys[key] = true
 			appendNode(node{kind: nodeVar, key: key})
-		case "#if", "#grid":
+		case "#if", "#grid", "#each":
 			if key == "" {
 				return nil, nil, fmt.Errorf("%d. sor: %s kulcs nélkül", line, tag)
 			}
 			k := nodeIf
 			cols := 0
+			if tag == "#each" {
+				k = nodeEach
+			}
 			if tag == "#grid" {
 				k = nodeGrid
 				cols = GridColumns
@@ -122,7 +131,7 @@ func ParseTemplate(src string) ([]node, []string, error) {
 				return nil, nil, fmt.Errorf("%d. sor: váratlan {{else}}", line)
 			}
 			f.inElse = true
-		case "/if", "/grid":
+		case "/if", "/grid", "/each":
 			f := stack[len(stack)-1]
 			if f.tag != "#"+tag[1:] {
 				return nil, nil, fmt.Errorf("%d. sor: váratlan {{%s}}", line, tag)
@@ -149,6 +158,7 @@ func ParseTemplate(src string) ([]node, []string, error) {
 type RenderData struct {
 	Values map[string]string   // lapos kulcs → nyers (nem escape-elt) érték
 	Items  []map[string]string // termékek: url, image, imageAlt, code, name, desc, price, deal, cta
+	News   []map[string]string // hírek: label, title, text, image, imageAlt, url, cta, first
 }
 
 func (d *RenderData) lookup(key string, item map[string]string) (string, bool) {
@@ -214,6 +224,10 @@ func renderNodes(b *strings.Builder, nodes []node, d *RenderData, item map[strin
 				renderNodes(b, n.then, d, item, missing)
 			} else {
 				renderNodes(b, n.otherwis, d, item, missing)
+			}
+		case nodeEach:
+			for _, it := range d.News {
+				renderNodes(b, n.then, d, it, missing)
 			}
 		case nodeGrid:
 			for idx, it := range d.Items {

@@ -47,13 +47,20 @@ func sampleRenderDataFile(t *testing.T, file string) *RenderData {
 		items = append(items, map[string]string{"url": p.URL, "image": p.Image, "imageAlt": p.Alt, "code": p.Code,
 			"name": p.Name, "desc": p.Desc, "price": p.Price, "deal": p.Deal, "cta": p.CTA})
 	}
-	return &RenderData{Values: values, Items: items}
+	d := &RenderData{Values: values, Items: items}
+	if sel := SelectedNews(c); len(sel) > 0 {
+		d.News = buildNews(sel, values, "", "")
+	}
+	return d
 }
 
 func TestOriginalTemplatesMatchDesignerPreview(t *testing.T) {
 	for _, info := range TemplateInfos {
 		d := sampleRenderDataFor(t, info.ID)
-		src, _ := os.ReadFile("testdata/eredeti/" + info.ID + ".html")
+		src, err := os.ReadFile("testdata/eredeti/" + info.ID + ".html")
+		if err != nil && info.ID == "v10-hirek" {
+			continue // nem a tervezőtől jött: a repóban készült, nincs külön eredetije
+		}
 		nodes, _, err := ParseTemplate(lf(src))
 		if err != nil {
 			t.Fatal(err)
@@ -105,6 +112,9 @@ func TestGridVariableCountAndConditionals(t *testing.T) {
 	}
 	base := sampleRenderData(t)
 	for _, tpl := range tpls {
+		if !tpl.HasOffer {
+			continue // a híres sablon: news_test.go
+		}
 		for _, n := range []int{1, 2, 3, 4, 5, 6, 7, 9, 12} {
 			d := &RenderData{Values: map[string]string{}, Items: nil}
 			for k, v := range base.Values {
