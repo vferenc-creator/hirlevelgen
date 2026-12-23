@@ -618,11 +618,12 @@ function typeCard() {
   const n = typeTemplates().length;
   return h('div', { class: 'card card-pad', id: 'typeCard' },
     h('div', { class: 'card-title' }, icon('mail'), 'Milyen hírlevelet készítesz?'),
-    h('p', { class: 'card-sub', text: 'A lépések sorrendje mindegyiknél ugyanaz, csak a kitöltendő mezők mások. Bármikor átválthatsz, a már beírt adatok megmaradnak.' }),
+    h('p', { class: 'card-sub', text: 'A lépések sorrendje ugyanaz, csak a mezők mások. Bármikor átválthatsz, a beírt adatok megmaradnak.' }),
     h('div', { class: 'type-list', role: 'radiogroup', 'aria-label': 'A hírlevél típusa' },
-      TYPES.filter(ty => S.templates.some(t => tplType(t) === ty.id)).map(ty => h('button', { type: 'button', class: 'type-opt' + (ty.id === cur ? ' on' : ''), role: 'radio', 'aria-checked': String(ty.id === cur), onclick: () => setType(ty.id) },
-        icon(ty.ic, 22), h('span', { class: 't', text: ty.name }), h('span', { class: 'd', text: ty.desc })))),
-    h('div', { class: 'p-sub', style: { marginTop: '12px' }, text: n > 1 ? `Kinézet: ${curTpl().name} – ${n} közül választhatsz az előnézet felett vagy a Generálás lépésben.` : `Kinézet: ${curTpl().name}.` }));
+      TYPES.filter(ty => S.templates.some(t => tplType(t) === ty.id)).map(ty => h('button', { type: 'button', class: 'type-opt' + (ty.id === cur ? ' on' : ''), role: 'radio', title: ty.desc, 'aria-checked': String(ty.id === cur), onclick: () => setType(ty.id) },
+        icon(ty.ic, 22), h('span', { class: 't', text: ty.name })))),
+    h('div', { class: 'type-desc', text: TYPES.find(ty => ty.id === cur).desc }),
+    h('div', { class: 'p-sub', text: n > 1 ? `Kinézet: ${curTpl().name} – ${n} közül választhatsz az előnézet felett vagy a Generálás lépésben.` : `Kinézet: ${curTpl().name}.` }));
 }
 
 function renderData() {

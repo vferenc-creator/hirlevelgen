@@ -253,14 +253,14 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:po
 .empty{padding:28px;text-align:center;color:var(--muted)}
 
 /* ---------- A hírlevél típusa ---------- */
-#typeCard{margin-bottom:26px}
-.type-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.type-opt{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;font:inherit;color:var(--graphite);background:#fff;border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;transition:border-color .15s,background .15s}
+#typeCard{margin-bottom:22px}
+.type-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px}
+.type-opt{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font:inherit;color:var(--graphite);background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px 6px;cursor:pointer;transition:border-color .15s,background .15s}
 .type-opt:hover{border-color:var(--orange)}
 .type-opt:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(241,163,43,.35)}
 .type-opt.on{border-color:var(--orange);background:var(--cream)}
-.type-opt .t{font-weight:800;font-size:15px;color:var(--ink)}
-.type-opt .d{font-size:12.5px;line-height:18px;color:var(--muted)}
+.type-opt .t{font-weight:800;font-size:13.5px;line-height:18px;color:var(--ink)}
+.type-desc{margin-top:12px;font-size:13.5px;color:var(--graphite)}
 
 /* ---------- Akció: színvilág ---------- */
 .theme-list{display:flex;flex-wrap:wrap;gap:12px}
