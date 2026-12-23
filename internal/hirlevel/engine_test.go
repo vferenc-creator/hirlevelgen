@@ -47,7 +47,7 @@ func sampleRenderDataFile(t *testing.T, file string) *RenderData {
 		items = append(items, map[string]string{"url": p.URL, "image": p.Image, "imageAlt": p.Alt, "code": p.Code,
 			"name": p.Name, "desc": p.Desc, "price": p.Price, "deal": p.Deal, "cta": p.CTA})
 	}
-	d := &RenderData{Values: values, Items: items}
+	d := &RenderData{Values: values, Items: items, Points: buildPoints(values)}
 	if sel := SelectedNews(c); len(sel) > 0 {
 		d.News = buildNews(sel, values, "", "")
 	}
@@ -58,7 +58,7 @@ func TestOriginalTemplatesMatchDesignerPreview(t *testing.T) {
 	for _, info := range TemplateInfos {
 		d := sampleRenderDataFor(t, info.ID)
 		src, err := os.ReadFile("testdata/eredeti/" + info.ID + ".html")
-		if err != nil && info.ID == "v10-hirek" {
+		if err != nil && (info.ID == "v10-hirek" || info.ID == "v11-bejelentes") {
 			continue // nem a tervezőtől jött: a repóban készült, nincs külön eredetije
 		}
 		nodes, _, err := ParseTemplate(lf(src))

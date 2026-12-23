@@ -46,7 +46,7 @@ type campaignInfo struct {
 	Template   string    `json:"template"`
 	Subject    string    `json:"subject"`
 	Products   int       `json:"products"`
-	Items      string    `json:"items"` // ami a levélben van: „6 termék” vagy „3 hír”
+	Items      string    `json:"items"` // ami a levélben van: „6 termék”, „3 hír” vagy „bejelentés”
 	PartnerSet string    `json:"partnerSet"`
 	SendName   string    `json:"sendName,omitempty"`
 	Current    bool      `json:"current"`
@@ -59,6 +59,9 @@ func itemsText(t *h.Template, c h.Content, products []h.Product) string {
 	var out []string
 	if t != nil && t.HasNews {
 		out = append(out, fmt.Sprintf("%d hír", len(h.SelectedNews(c))))
+	}
+	if t != nil && t.HasAnn {
+		out = append(out, "bejelentés")
 	}
 	if t == nil || t.HasOffer {
 		out = append(out, fmt.Sprintf("%d termék", len(h.SelectedProducts(products))))

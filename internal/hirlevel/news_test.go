@@ -82,7 +82,7 @@ func TestNewsValidate(t *testing.T) {
 	}
 	warned := 0
 	for _, is := range all() {
-		if is.Scope == ScopeNews && strings.Contains(is.Message, "mintahíre") {
+		if is.Scope == ScopeBlock && strings.Contains(is.Message, "mintahíre") {
 			warned++
 		}
 	}
@@ -100,7 +100,7 @@ func TestNewsValidate(t *testing.T) {
 	// a termékes sablont a hírek nem érintik
 	tpls, _ := LoadTemplates(os.DirFS("../.."), "sablonok")
 	for _, is := range append(ValidateContent(c, nil, FindTemplate(tpls, "v1")), ValidateItems(c, nil, FindTemplate(tpls, "v1"))...) {
-		if is.Scope == ScopeNews || strings.HasPrefix(is.Key, "news.") {
+		if is.Scope == ScopeBlock || strings.HasPrefix(is.Key, "news.") {
 			t.Errorf("v1: %s", is.Message)
 		}
 	}

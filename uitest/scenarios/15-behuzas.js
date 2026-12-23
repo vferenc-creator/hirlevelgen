@@ -25,6 +25,7 @@ module.exports = async ctx => {
     h.assert.ok(shown.on && shown.off, 'a behúzási felirat nem jelent meg vagy ott maradt');
     h.assert.ok(!/xlsx/.test(shown.text), 'a felirat Excelt kínál, pedig az már nem tölthető be: ' + shown.text);
   };
+  const builtins = await page.evaluate(() => S.templates.filter(t => !t.custom).length);
   const customs = () => page.evaluate(() => S.templates.filter(t => t.custom).map(t => t.id).sort());
   const zip = path.join(TESTDATA, 'tervezo-csomag-1.1.zip');
   const removeCustoms = async () => {
@@ -77,7 +78,7 @@ module.exports = async ctx => {
     await h.modal().getByRole('button', { name: 'Rendben' }).click();
     h.assert.deepStrictEqual((await customs()).length, 3);
     await removeCustoms();
-    h.assert.strictEqual(await page.evaluate(() => S.templates.length), 6, 'a beépített sablonok nem tértek vissza');
+    h.assert.strictEqual(await page.evaluate(() => S.templates.length), builtins, 'a beépített sablonok nem tértek vissza');
     await h.toasts();
   });
 

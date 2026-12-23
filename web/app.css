@@ -252,6 +252,16 @@ table.pt{width:100%;border-collapse:collapse;font-size:13px}
 input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);cursor:pointer;margin:0;vertical-align:middle}
 .empty{padding:28px;text-align:center;color:var(--muted)}
 
+/* ---------- A hírlevél típusa ---------- */
+#typeCard{margin-bottom:26px}
+.type-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.type-opt{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;font:inherit;color:var(--graphite);background:#fff;border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;transition:border-color .15s,background .15s}
+.type-opt:hover{border-color:var(--orange)}
+.type-opt:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(241,163,43,.35)}
+.type-opt.on{border-color:var(--orange);background:var(--cream)}
+.type-opt .t{font-weight:800;font-size:15px;color:var(--ink)}
+.type-opt .d{font-size:12.5px;line-height:18px;color:var(--muted)}
+
 /* ---------- Termékek ---------- */
 .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .toolbar .grow{flex:1}

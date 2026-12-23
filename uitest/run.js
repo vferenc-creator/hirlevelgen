@@ -25,7 +25,7 @@ const GROUPS = [
   { id: 'behuzas', lepes: 15, mp: 29, seed: {}, files: ['15-behuzas', '16-halmaz', '11-zaras'] },
   { id: 'idozites', lepes: 10, mp: 50, seed: { groups: ['B2B_HU'], products: 3, tab: 'kuldes', postmark: true }, files: ['17-idozites', '11-zaras'] },
   { id: 'kornyezet', lepes: 15, mp: 50, seed: { groups: ['B2B_HU'], products: 3, tab: 'adatok', postmark: true }, files: ['18-kornyezet', '11-zaras'] },
-  { id: 'hirek', lepes: 9, mp: 35, seed: { groups: ['B2B_HU'], products: 0, tab: 'termekek', postmark: true }, files: ['20-hirek', '11-zaras'] },
+  { id: 'hirek', lepes: 13, mp: 45, seed: { groups: ['B2B_HU'], products: 0, tab: 'termekek', postmark: true }, files: ['20-hirek', '21-bejelentes', '11-zaras'] },
 ];
 
 async function runGroup(g, env) {

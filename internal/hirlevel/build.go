@@ -132,7 +132,8 @@ func Build(c Content, products []Product, p *Partner, tpl *Template, assetsFallb
 		values["footer.unsubscribe.url"] = u
 	}
 
-	rd := &RenderData{Values: values}
+	values["ann.cta.url"] = AddLogin(AppendParams(values["ann.cta.url"], params), login)
+	rd := &RenderData{Values: values, Points: buildPoints(values)}
 	if tpl != nil && tpl.HasNews {
 		rd.News = buildNews(news, values, params, login)
 	}

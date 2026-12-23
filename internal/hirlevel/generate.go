@@ -434,6 +434,27 @@ func BuildText(d *RenderData, tpl *Template) string {
 	line(v["note.signer.name"])
 	line(v["note.signer.title"])
 	gap()
+	if tpl != nil && tpl.HasAnn {
+		for _, k := range annEventFields {
+			if v["ann."+k] != "" {
+				line(v["ann."+k+"Label"]+":", v["ann."+k])
+			}
+		}
+		gap()
+		if len(d.Points) > 0 {
+			line(strings.ToUpper(v["ann.pointsLabel"]))
+			for _, it := range d.Points {
+				line(it["num"]+".", it["title"])
+				line(it["text"])
+			}
+			gap()
+		}
+		line(v["ann.closing"])
+		if v["ann.cta.url"] != "" {
+			line(v["ann.cta"]+":", v["ann.cta.url"])
+		}
+		gap()
+	}
 	if len(d.News) > 0 {
 		line(strings.ToUpper(v["news.label"]))
 		line(v["news.intro"])

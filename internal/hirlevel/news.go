@@ -71,6 +71,9 @@ var defaultNews = map[string]string{
 	newsKey(3, "text"):     "Ha nincs kép, a szöveg a teljes szélességet kitölti. Ha nincs link, a gomb elmarad.",
 }
 
+// completeBlocks a fájlból vagy mentésből jövő tartalom hiányzó hír- és bejelentésmezőit rendezi.
+func (c Content) completeBlocks() Content { return c.completeNews().completeAnn() }
+
 // completeNews ha a tartalomban van hír, a hiányzó hírmezőket üresre állítja, hogy ne keveredjenek bele
 // a mintahírek vagy a korábbi hírek. Az „on” nélküli, kitöltött hír (kézzel írt fájl) bekapcsolt.
 func (c Content) completeNews() Content {
@@ -143,7 +146,7 @@ func ValidateNews(c Content) []Issue {
 	sel := SelectedNews(c)
 	for _, n := range sel {
 		add := func(level, field, msg string) {
-			out = append(out, Issue{Level: level, Scope: ScopeNews, Key: newsKey(n, field), Index: n - 1, Message: fmt.Sprintf("%d. hír: %s", n, msg)})
+			out = append(out, Issue{Level: level, Scope: ScopeBlock, Key: newsKey(n, field), Index: n - 1, Message: fmt.Sprintf("%d. hír: %s", n, msg)})
 		}
 		get := func(field string) string { return strings.TrimSpace(c[newsKey(n, field)]) }
 		if get("title") == "" {
@@ -175,7 +178,7 @@ func ValidateNews(c Content) []Issue {
 		}
 	}
 	if len(sel) == 0 {
-		out = append(out, Issue{Level: LevelError, Scope: ScopeNews, Index: -1, Message: "Nincs hír a levélben: vegyél fel hírt az „Új hír” gombbal."})
+		out = append(out, Issue{Level: LevelError, Scope: ScopeBlock, Index: -1, Message: "Nincs hír a levélben: vegyél fel hírt az „Új hír” gombbal."})
 	}
 	return out
 }

@@ -14,14 +14,16 @@ module.exports = async ctx => {
   const inp = (n, k) => page.locator(`#f-news\\.items\\.${n}\\.${k}`);
   const titles = () => page.evaluate(() => newsList().map(x => x.title));
   const label = () => page.locator('.step[data-step="termekek"] .lbl').innerText();
-  const tpl = name => page.locator('#tplSeg button').filter({ hasText: name }).click();
+  const type = async name => { await h.tab('adatok'); await page.locator('#typeCard').getByRole('radio', { name }).click(); };
   const synced = async () => { await page.waitForTimeout(450); await page.evaluate(() => syncNow()); };
   const frame = () => page.frameLocator('#pvFrame');
 
-  await runner.step('Hírek sablon választása: a 3. lépés Hírek, a Tartalom a híres mezőket mutatja, vissza is váltható', async () => {
+  await runner.step('Hírlevél típusa az Adatok lépésben: a 3. lépés Hírek, a Tartalom a híres mezőket mutatja, vissza is váltható', async () => {
     h.assert.strictEqual(await label(), 'Termékek');
-    await tpl('Hírek');
+    await type(/^Hírek/);
     h.assert.strictEqual(await label(), 'Hírek');
+    h.assert.strictEqual(await page.locator('#typeCard .type-opt.on .t').innerText(), 'Hírek');
+    h.assert.deepStrictEqual(await page.locator('#tplSeg button').allInnerTexts().then(l => l.filter(x => /Sötét/.test(x))), [], 'más típus sablonja is látszik');
     await h.tab('termekek');
     h.assert.strictEqual(await cards().count(), 3);
     await cards().nth(0).getByText('Kiemelt hír').waitFor();
@@ -30,11 +32,12 @@ module.exports = async ctx => {
     await h.tab('tartalom');
     h.assert.ok(await page.locator('.group[data-group="hirek"]').isVisible());
     h.assert.ok(!await page.locator('.group[data-group="ajanlat"]').isVisible(), 'termék nélküli sablonnál is látszik az Ajánlat');
-    await tpl('Sötét lemez');
+    await type(/^Termékajánló/);
+    await h.tab('tartalom');
     h.assert.strictEqual(await label(), 'Termékek');
     h.assert.ok(await page.locator('.group[data-group="ajanlat"]').isVisible());
     h.assert.ok(!await page.locator('.group[data-group="hirek"]').isVisible());
-    await tpl('Hírek');
+    await type(/^Hírek/);
     await h.tab('termekek');
     await h.noErrorToasts();
   });

@@ -130,6 +130,19 @@ A sablon a híreket egyetlen ismétlődő blokkal írja le; a blokkon belül `{{
 
 A tartalom-fájlban: `news.items.1.title` … `news.items.8.cta`, a hír `on` mezője `"1"` (a levélben) vagy `"0"`. Ha a sablonban nincs `offer.items`, a program nem kér terméket.
 
+### Bejelentés, meghívó (csak a v11-bejelentes típusú sablonban)
+
+| Kulcs | Tartalom |
+|---|---|
+| `ann.cta`, `ann.cta.url` | a fő gomb; link nélkül elmarad: `{{#if ann.cta.url}}` |
+| `ann.closing` | záró mondat a levél végén |
+| `ann.when`, `ann.where`, `ann.deadline` | az esemény adatai, felirataik: `ann.whenLabel`, `ann.whereLabel`, `ann.deadlineLabel` |
+| `{{#if ann.event}}` | igaz, ha az esemény adatai közül bármelyik ki van töltve |
+| `ann.pointsLabel`, `{{#if ann.points}}` | a pontok címkéje; igaz, ha van pont |
+| `{{#each ann.points}} … {{/each}}` | a pontok; belül `item.num`, `item.title`, `item.text`, `item.first` |
+
+A tartalom-fájlban a pontok: `ann.points.1.title` … `ann.points.5.text`.
+
 ### Képviselő (címzettenként)
 | Kulcs | Típus | v1 | v2 |
 |---|---|:-:|:-:|

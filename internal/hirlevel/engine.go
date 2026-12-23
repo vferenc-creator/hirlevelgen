@@ -14,7 +14,7 @@ import (
 //	{{#if kulcs}} … {{else}} … {{/if}}   – feltételes rész (nem üres érték = igaz)
 //	{{#grid offer.items:3}} … {{/grid}}  – terméktégla-rács, a téglán belül {{item.mező}}
 //	{{#each news.items}} … {{/each}}     – a hírek egymás alatt, a híren belül {{item.mező}};
-//	                                       az első hírnél az item.first igaz
+//	                                       az első hírnél az item.first igaz (ugyanígy: ann.points)
 //
 // A rács a téglák közé az Outlook (MSO) táblázat-elválasztókat teszi; a „:3” az egy
 // sorba kerülő téglák száma (elhagyva 3).
@@ -47,6 +47,7 @@ type Template struct {
 	HasPoll    bool     `json:"hasPoll"`              // van-e „Egy kérdés” blokk
 	HasOffer   bool     `json:"hasOffer"`             // vannak-e benne termékek
 	HasNews    bool     `json:"hasNews"`              // vannak-e benne hírek
+	HasAnn     bool     `json:"hasAnn"`               // bejelentés / meghívó
 	Unused     []string `json:"unused"`               // a közös tartalom mezői, amelyeket ez a sablon nem használ
 	Builtin    bool     `json:"builtin"`              // a programba épített sablon
 	Custom     bool     `json:"custom"`               // felhasználó által hozzáadott
@@ -159,6 +160,7 @@ type RenderData struct {
 	Values map[string]string   // lapos kulcs → nyers (nem escape-elt) érték
 	Items  []map[string]string // termékek: url, image, imageAlt, code, name, desc, price, deal, cta
 	News   []map[string]string // hírek: label, title, text, image, imageAlt, url, cta, first
+	Points []map[string]string // a bejelentés pontjai: num, title, text, first
 }
 
 func (d *RenderData) lookup(key string, item map[string]string) (string, bool) {
@@ -226,7 +228,11 @@ func renderNodes(b *strings.Builder, nodes []node, d *RenderData, item map[strin
 				renderNodes(b, n.otherwis, d, item, missing)
 			}
 		case nodeEach:
-			for _, it := range d.News {
+			list := d.News
+			if n.key == annPointsKey {
+				list = d.Points
+			}
+			for _, it := range list {
 				renderNodes(b, n.then, d, it, missing)
 			}
 		case nodeGrid:

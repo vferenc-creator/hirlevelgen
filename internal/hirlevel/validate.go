@@ -14,7 +14,7 @@ const (
 
 	ScopeContent = "content"
 	ScopeProduct = "product"
-	ScopeNews    = "news"
+	ScopeBlock   = "block" // a 3. lépés sablonfüggő tartalma: hírek, bejelentés
 	ScopePartner = "partner"
 	ScopeExcel   = "excel"
 	ScopeImage   = "image"
@@ -120,7 +120,7 @@ func ValidateContentFor(c Content, products []Product, tpl *Template, known map[
 
 	for i := range Fields {
 		f := &Fields[i]
-		if !f.UsedIn(tpl) || f.Group == newsItemGroup {
+		if !f.UsedIn(tpl) || f.Group == newsItemGroup || f.Group == annGroup {
 			continue
 		}
 		v := strings.TrimSpace(c[f.Key])
@@ -206,6 +206,9 @@ func ValidateItems(c Content, products []Product, tpl *Template) []Issue {
 	var out []Issue
 	if tpl != nil && tpl.HasNews {
 		out = ValidateNews(c)
+	}
+	if tpl != nil && tpl.HasAnn {
+		out = append(out, ValidateAnn(c)...)
 	}
 	if tpl == nil || tpl.HasOffer {
 		out = append(out, ValidateProducts(c, products)...)

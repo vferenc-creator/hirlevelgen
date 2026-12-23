@@ -100,6 +100,9 @@ func DefaultContent(sampleJSON []byte) (Content, []Product, error) {
 	for k, v := range defaultNews {
 		set[k] = v
 	}
+	for k, v := range defaultAnn {
+		set[k] = v
+	}
 	for k, v := range set {
 		c[k] = v
 	}
@@ -115,7 +118,7 @@ func DefaultContent(sampleJSON []byte) (Content, []Product, error) {
 // Normalize kiegészíti a hiányzó kulcsokat és eldobja az ismeretleneket.
 func (c Content) Normalize(defaults Content) Content {
 	out := Content{}
-	c = c.completeNews()
+	c = c.completeBlocks()
 	for _, f := range Fields {
 		if v, ok := c[f.Key]; ok {
 			out[f.Key] = v
@@ -176,7 +179,7 @@ func ImportJSON(data []byte) (Content, []Product, error) {
 			c[f.Key] = v
 		}
 	}
-	c = c.completeNews()
+	c = c.completeBlocks()
 	// termékek
 	idx := map[int]*Product{}
 	for k, v := range flat {
