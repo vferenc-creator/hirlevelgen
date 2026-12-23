@@ -22,7 +22,7 @@ import (
 	h "energofish/hirlevel/internal/hirlevel"
 )
 
-var version = "1.4.47"
+var version = "1.4.48"
 
 const appTitle = "Energofish Partnerhírlevél-generátor"
 
