@@ -1,5 +1,9 @@
 # Changelog: Energofish hírlevél-sablonok
 
+## A programban javítva · 2026-12-23 (1.4.50)
+
+Mind az öt tervezői sablon (v1, v2, v6 Ősz, v6 Tél, v9) a repóban módosult, új tervezői csomag előtt ezeket át kell vezetni: klasszikus Outlook (képmagasság, `mso-padding-alt`, `mso-margin-…-alt`), `word-break` a külső cellán, `.col-hr` a fejlécben, táblagépen 16 px külső margó, terméktégla-gomb 2 px oldalsó belső margóval. Lásd `RESZPONZIV-SZABALYOK.md` 3.9. A böngészős kinézet 600 px felett képpontra azonos.
+
 ## 1.14 · 2026-10-28 · Export a ZIP-szabályok szerint (EXPORT-SZABALYOK.md)
 
 Ettől a változattól minden export az `EXPORT-SZABALYOK.md` szerint készül: sablononként egy ZIP (`Energofish_Partner_Newsletter_Design_v9-kiarusitas.zip`), benne egyetlen gyökérmappa (`export-v9-kiarusitas/`). A sablonfájl neve az azonosító: `sablonok/v9-kiarusitas.html`, **az előző változattal azonos**, így az alkalmazás a meglévő sablont frissíti, nem hoz létre újat.

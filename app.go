@@ -675,6 +675,16 @@ func (a *App) apiExcelClose(w http.ResponseWriter, r *http.Request) (any, error)
 	return map[string]any{"issues": a.issuesLocked()}, nil
 }
 
+// loadImageSizes a levél képeinek mérete a kész levélhez (Outlook-magasság); legfeljebb 10 másodpercig vár.
+func (a *App) loadImageSizes(ctx context.Context, c h.Content, products []h.Product, tpl *h.Template) {
+	if a.imageCheck != nil {
+		return // teszt: nincs hálózat
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	h.LoadImageSizes(ctx, h.CollectImageTargets(c, products, nil, tpl))
+}
+
 func (a *App) apiImagesCheck(w http.ResponseWriter, r *http.Request) (any, error) {
 	a.mu.Lock()
 	targets := h.CollectImageTargets(a.state.Content, a.state.Products, a.partners(), a.template())
@@ -785,6 +795,7 @@ func (a *App) apiGenerate(w http.ResponseWriter, r *http.Request) (any, error) {
 	if len(req.Only) == 0 {
 		return nil, errors.New("nincs kiválasztott partner")
 	}
+	a.loadImageSizes(r.Context(), content, products, tpl)
 	res, err := h.Generate(a.assets, tpl, content, products, partners, h.GenerateOptions{
 		OutputDir: out.Dir, EML: out.EML, From: out.From, FilePattern: out.FilePattern, Only: req.Only,
 	})

@@ -49,6 +49,7 @@ func MailHTML(c Content, products []Product, p *Partner, tpl *Template, params s
 	if OutlookSafeOn(c) {
 		html = OutlookSafeHTML(html, c["assets.base"])
 	}
+	html = SizeImages(html)
 	return AddLinkParams(html, params, strings.TrimSpace(d.Values["footer.unsubscribe.url"])), nil
 }
 

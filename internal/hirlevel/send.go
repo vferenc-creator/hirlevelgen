@@ -332,6 +332,7 @@ func BuildSendPlan(in SendInput) *SendPlan {
 		if OutlookSafeOn(in.Content) {
 			body = OutlookSafeHTML(body, in.Content["assets.base"]) // WEBP → PNG pár (Outlook)
 		}
+		body = SizeImages(body)
 		if strings.Contains(strings.ToLower(body), `"cid:`) || strings.Contains(strings.ToLower(body), `'cid:`) {
 			excl(p, p.Email, "a levélben beágyazott (cid:) kép van")
 			continue

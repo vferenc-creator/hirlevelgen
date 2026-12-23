@@ -35,6 +35,21 @@ C:\Github\programok\node22\node.exe uitest\run.js $env:TEMP\hlg.exe
 C:\Github\programok\node22\node.exe uitest\run.js $env:TEMP\hlg.exe $env:TEMP\uiki --csoport=hibak,keptar
 ```
 
+## Reszponzivitásteszt (`reszponziv.js`)
+
+Mind a beépített sablon × 3 tartalom (minta, szélsőségesen hosszú, szinte üres) × 8 levelező-viselkedés × 28 szélesség
+(280–1600 px), valódi böngészőmotorokban: Chromium, Chrome, Edge, Firefox (ami a gépen megvan; ideiglenes profillal).
+A „lusta” levelezőket a levél átalakítása utánozza: nincs `<style>`, nincs `@media`, nincs `calc()`, 130%-os betű,
+letiltott képek. Hiba: kilógás, egymást fedő szöveg, szó közepén törés, torz kép, rossz terméksor, lapos gomb, apró betű.
+Hosszú szó csak 320 px alatt (nagyított betűnél 412 px alatt) törhet ketté. A kiadó szkript is lefuttatja.
+
+```powershell
+C:\Github\programok\node22\node.exe uitest\reszponziv.js $env:TEMP\hlg.exe $env:TEMP\reszponziv --bongeszo=chromium,firefox
+```
+
+A klasszikus Outlook (Word-motor) böngészőben nem mérhető: a szabályait a `TestTemplatesOutlookReady` ellenőrzi, a
+kinézetét a Worddel PDF-be mentett levélen (a `levelek\*~teljes.html` fájlokból) lehet megnézni.
+
 Eszközök: `playwright-core` a `C:\Github\programok\playwright` mappában, Chromium a
 `C:\Github\programok\ms-playwright` alatt (vagy a beépített Edge). Eredmény és képernyőképek: a
 megadott (vagy ideiglenes) kimeneti mappában, `eredmeny.json`.

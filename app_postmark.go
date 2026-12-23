@@ -510,6 +510,7 @@ func (a *App) prepareSend(ctx context.Context, req sendRequest, sync bool) (*sen
 		}
 		sendLog = l
 	}
+	a.loadImageSizes(ctx, prep.content, prep.products, prep.tpl)
 	prep.plan = h.BuildSendPlan(h.SendInput{Content: prep.content, Products: prep.products, Partners: prep.partners, Only: prep.only, Tpl: prep.tpl,
 		Config: h.SendConfig{From: s.From, Stream: s.Stream, UTM: s.UTM, TrackOpens: s.TrackOpens, TrackLinks: s.TrackLinks, OneClick: s.OneClick,
 			ReplyToRep: s.ReplyToRep, TestAddresses: s.TestAddresses, TestCount: s.TestCount},

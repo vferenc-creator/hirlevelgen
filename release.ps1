@@ -171,12 +171,14 @@ try {
     if (-not $SkipUITest) {
         $node = Find-Tool 'C:\Github\programok\node22\node.exe' 'node'
         $tasks += New-Task 'felületi (UI) tesztek' $root (& $checkCmd "-Check ui -Node $(& $q $node)") @('go vet', 'egységtesztek', 'önteszt') 0
+        # a két böngészős teszt egymás után
+        $tasks += New-Task 'reszponzivitás (4 böngésző)' $root (& $checkCmd "-Check reszponziv -Node $(& $q $node)") @('felületi (UI) tesztek') 0
     }
     $logs = Join-Path $work 'naplok'
     # (a közös futtató nem szigorú módra készült)
     $passed = & { Set-StrictMode -Off; Invoke-Tasks $tasks 6 $logs }
     if (-not $passed) { throw "Az ellenőrzés hibát talált, nincs kiadás. Naplók: $logs" }
-    Get-ChildItem $logs -Filter *.log | Get-Content -Encoding utf8 | Where-Object { $_ -match '^\[FIGYELEM\]|lépés,' } | ForEach-Object { Write-Host "   $_" }
+    Get-ChildItem $logs -Filter *.log | Get-Content -Encoding utf8 | Where-Object { $_ -match '^\[FIGYELEM\]|lépés,|nézet \(' } | ForEach-Object { Write-Host "   $_" }
 
     $vi = (Get-Item $exe).VersionInfo
     $pv = '{0}.{1}.{2}' -f $vi.ProductMajorPart, $vi.ProductMinorPart, $vi.ProductBuildPart

@@ -1,7 +1,7 @@
 # A kiadás egy-egy ellenőrzése, külön folyamatban (a release.ps1 futtatja őket egymás mellett).
 # Kilépési kód: 0 = rendben. Az élő külső adatok hibája csak figyelmeztet ([FIGYELEM] a naplóban).
 param(
-    [Parameter(Mandatory)][ValidateSet('onteszt', 'pdf', 'feed', 'partner', 'ablak', 'ui')][string]$Check,
+    [Parameter(Mandatory)][ValidateSet('onteszt', 'pdf', 'feed', 'partner', 'ablak', 'ui', 'reszponziv')][string]$Check,
     [Parameter(Mandatory)][string]$Exe,
     [Parameter(Mandatory)][string]$Work,
     [string]$Country,
@@ -53,6 +53,10 @@ switch ($Check) {
         $extra = @(Get-ChildItem $dir -Directory)
         if ($extra.Count) { throw "GOGC=${Gogc}: a program mappájában mappa keletkezett: $($extra.Name -join ', ')" }
         if ($rc -ne 0) { throw "GOGC=${Gogc}: ablak-teszt hiba: $rc" }
+    }
+    'reszponziv' {
+        & $Node (Join-Path $root 'uitest\reszponziv.js') $Exe (Join-Path $Work 'reszponziv')
+        if ($LASTEXITCODE -ne 0) { throw "reszponzivitás-hiba – részletek: $(Join-Path $Work 'reszponziv')" }
     }
     'ui' {
         $env:UITESZT_PARHUZAM = '8'   # a nehéz feladatok ekkor már lefutottak, mind a 8 csoport mehet egyszerre

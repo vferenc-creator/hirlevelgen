@@ -156,6 +156,7 @@ func checkOne(ctx context.Context, client *http.Client, t ImageTarget) ImageChec
 		return r
 	}
 	r.Width, r.Height = cfg.Width, cfg.Height
+	rememberImageSize(t.URL, cfg.Width, cfg.Height)
 	var warns []string
 	ratio := float64(cfg.Width) / math.Max(1, float64(cfg.Height))
 	square := ratio > 0.92 && ratio < 1.08

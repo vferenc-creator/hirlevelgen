@@ -107,6 +107,16 @@ Nincs `@media (prefers-color-scheme:dark)`, nincs `[data-ogsc]` / `[data-ogsb]`,
 ### 3.8. Kulcsok
 A `{{kulcs}}` készlet pontosan ugyanaz marad: 99 kulcs + `assets.base`, ugyanabban a sorrendben. Új kulcs nincs, egy sem tűnik el. Minden módosítás után gépileg ellenőrizni.
 
+### 3.9. Klasszikus Outlook (Word-motor) – 2026-12-23
+Ezek a többi levelezőben hatástalanok, a klasszikus Outlookban viszont nélkülük szétesik a kinézet:
+- **Minden képen számszerű `width` és `height`** attribútum áll (a stílusban `height:auto`). Nélküle a kép az eredeti
+  magasságával, megnyúlva jelenik meg. A változó arányú képeknél a javasolt arány szerepel, a program a valódihoz igazítja.
+- **Gomb:** az `<a>` belső margója elvész, ezért a gomb `<td>`-jén ugyanaz `mso-padding-alt:` tulajdonsággal is.
+- **Térköz:** a `<div>` belső margója elvész, ezért mellette `mso-margin-top-alt:` / `mso-margin-bottom-alt:`; táblázat
+  előtt `<!--[if mso]>` térköz-sor.
+- **Hosszú szavak:** a külső cellán `word-break:break-word` (öröklődik), hogy egy hosszú szó se feszítse szét a levelet.
+- **Fejléc telefonon:** logó 30%, név és dátum 70% (`.col-h`, `.col-hr`).
+
 ## 4. A generátor ezekre a jelölésekre támaszkodik (megőrzendő)
 
 1. **Terméktéglák:** minden tégla `<div class="tile" …>`, a `class` az első attribútum. A téglák közvetlenül egymás után jönnek, köztük pontosan ez áll:
@@ -144,3 +154,4 @@ A próbaoldalt webszerverről kell megnyitni (pl. `npx serve` a csomagok szülő
 - [ ] Csak világos megjelenés.
 - [ ] Kulcskészlet gépileg ellenőrizve.
 - [ ] `reszponziv-teszt.html`: mind a 9 nézet ✓.
+- [ ] `uitest/reszponziv.js`: 0 hiba; `TestTemplatesOutlookReady` zöld; Worddel megnézve.

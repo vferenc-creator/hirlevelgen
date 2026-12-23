@@ -146,6 +146,7 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 | `generate.go`, `send.go`, `postmark.go` | generálás (HTML, EML, CSV, áttekintő), küldési terv (UTM, List-Unsubscribe, kizárások, teszt-token csere), Postmark REST kliens |
 | `mailsize.go` | levélméret / Gmail-levágás: `GmailClipBytes` (100 KB), `GmailNearBytes` (90 KB), `MailHTML` (küldéssel egyező HTML UTM-mel), `MeasureMailSizes`; API `/api/mailsize`; a `Generate` és a `BuildSendPlan` is figyelmeztet a partnerek nevével |
 | `outlookimg.go` | WEBP → PNG (`WebpToPNG`, `OutlookSafeHTML`, `AddWebpTwins`), `CheckRepPhoto` (PNG, ≥ 64×64 px, ≤ 2 MB; a feltöltő 192×192-re méretez) |
+| `imagesize.go` | klasszikus Outlook: `SizeImages` a kész levélben a képek `height` értékét a valódi képarányhoz igazítja (`LoadImageSizes` méri meg generálás / küldési terv előtt) |
 | `lightonly.go` | „csak világos” jelölés régi, nem szabály szerinti hozzáadott sablonokra |
 | `ftpsync.go` | FTP-szinkron, távoli képlista |
 
@@ -216,6 +217,10 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
 - **Alapelv (a felhasználó döntése, 2026-10-28):** a sablon **magától** reszponzív, az app **nem nyúl a HTML
   felépítéséhez**, csak kitölt (változók, cikkek). Asztalon 3 oszlop, telefonon 1. Az 1.4.36–1.4.38-as
   app-oldali rács- és gombjavítások 1.4.41-ben kikerültek.
+- **Reszponzivitásteszt:** `uitest/reszponziv.js` (9 sablon × 3 tartalom × 8 levelező × 28 szélesség × 4 böngésző, ~30 s, a
+  kiadás része). Klasszikus Outlook: `docs/RESZPONZIV-SZABALYOK.md` 3.9., `TestTemplatesOutlookReady`; ellenőrzés a Word
+  COM-mal PDF-be mentett levélen (PyMuPDF-fel rajzolva; a LibreOffice PDF-rajza hamis levágásokat mutat). A tervezői
+  sablonokat a repóban javítottuk: új tervezői csomag beemelésekor ezeket a javításokat meg kell őrizni.
 - **Hibrid technika:** tégla: `display:inline-block; vertical-align:top; width:177px; min-width:177px;
   max-width:100%; width:calc(230400px - 48000%)` + MSO táblázat Outlooknak. caniemail: calc nincs Outlookban
   és Yahooban, Thunderbirdben nincs `@media`, a Gmail app nem Google-fiókkal eldobja a `<style>`-t.
@@ -316,7 +321,7 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
 - **2026-12-23 · 1.4.50 (készül)** – típusválasztó az Adatok lépésben; Hírek (v10), Bejelentés (v11), Akció (v12) és Tájékoztató (v13) sablon, a 3. lépés sablonfüggő, `{{#each}}` blokk a
-  sablonmotorban, termék nélküli küldés; `uitest/scenarios/20-hirek.js`, `21-bejelentes.js`, `22-akcio.js`, `23-tajekoztato.js`. Dok. 1.7.
+  sablonmotorban, termék nélküli küldés; részletes reszponzivitásteszt és Outlook-javítások mind a 9 sablonban; `uitest/scenarios/20-hirek.js`, `21-bejelentes.js`, `22-akcio.js`, `23-tajekoztato.js`. Dok. 1.7.
 - **2026-12-23 · 1.4.49** – (a felhasználó döntése: „legyen úgy, ahogy szerinted jobb”) Postmark 5xx-nél nincs
   automatikus újraküldés: a küldés megáll, a köteg bizonytalan; a felhasználó az Ellenőrzés kártyán oldhatja fel
   (`ReleaseUncertain`, naplókód -2, `/api/postmark/log/release`). A kézzel kivett partnerek megmaradnak

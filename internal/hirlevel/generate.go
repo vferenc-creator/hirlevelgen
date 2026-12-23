@@ -197,6 +197,7 @@ func Generate(assets fs.FS, tpl *Template, c Content, products []Product, partne
 		if OutlookSafeOn(c) {
 			html = OutlookSafeHTML(html, c["assets.base"]) // csak a webes képtárnál
 		}
+		html = SizeImages(html)
 		name := FileBaseName(opt.FilePattern, p, seq+1, total)
 		for n := 2; used[strings.ToLower(name)]; n++ {
 			name = fmt.Sprintf("%s_%d", FileBaseName(opt.FilePattern, p, seq+1, total), n)
