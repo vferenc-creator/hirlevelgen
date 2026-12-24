@@ -74,6 +74,7 @@ type App struct {
 	diagHTTP     *http.Client // állapot-ellenőrzés letöltései (tesztekben felülírható)
 	campaignName string
 	lastTest     *lastTest // a legutóbbi sikeres belső teszt
+	vpn          vpnState
 	configPath   string
 	saveTimer    *time.Timer
 	assets       fs.FS
@@ -372,6 +373,10 @@ func (a *App) routes() http.Handler {
 		"/api/postmark/log/release":     a.apiPostmarkLogRelease,
 		"/api/b2b/selection":            a.apiB2BSelection,
 		"/api/postmark/feedback":        a.apiPostmarkFeedback,
+		"/api/vpn/status":               a.apiVPNStatus,
+		"/api/vpn/connect":              a.apiVPNConnect,
+		"/api/vpn/disconnect":           a.apiVPNDisconnect,
+		"/api/vpn/save":                 a.apiVPNSave,
 		"/api/ftp/settings":             a.apiFTPSettings,
 		"/api/ftp/settings/save":        a.apiFTPSettingsSave,
 		"/api/ftp/folder":               a.apiFTPFolder,

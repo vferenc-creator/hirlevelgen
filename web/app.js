@@ -407,6 +407,8 @@ function buildShell() {
   $('#settingsBtn').append(icon('gear', 19));
   $('#campaignBtn').addEventListener('click', () => openCampaigns());
   $('#settingsBtn').addEventListener('click', () => openSettings());
+  $('#vpnBtn').addEventListener('click', vpnClick);
+  vpnPoll();
   $('#menuBtn').addEventListener('click', e => { e.stopPropagation(); toggleMenu(); });
   document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').classList.add('hidden'); });
   document.addEventListener('keydown', e => {
@@ -4197,6 +4199,58 @@ async function resetData(products, partners) {
 }
 
 // Beállítások: cikktörzs címe, partnertörzs-források, képtár (FTP), átvitel, alaphelyzet.
+/* ---------------------------------------------- VPN (OpenVPN) a képtár FTP-jéhez */
+
+let vpnTimer = 0;
+async function vpnPoll() {
+  clearTimeout(vpnTimer);
+  let v;
+  try { v = await api('/api/vpn/status'); } catch (e) { vpnTimer = setTimeout(vpnPoll, 30000); return; }
+  vpnApply(v);
+}
+
+function vpnApply(v) {
+  const was = S.vpn;
+  S.vpn = v;
+  const b = $('#vpnBtn');
+  b.hidden = !v.available || (!v.settings.auto && v.state === 'off');
+  if (!v.available) return;
+  const text = { connected: 'VPN kapcsolódva', connecting: v.waiting ? 'A VPN kapcsolódik – ha az OpenVPN ablaka kér valamit, töltsd ki' : 'A VPN kapcsolódik…', off: v.failed ? 'A VPN nem kapcsolódott – kattints az újrapróbáláshoz' : 'A VPN nincs kapcsolódva – kattints a kapcsolódáshoz' }[v.state];
+  b.className = 'vpn-btn ' + (v.state === 'off' && v.failed ? 'failed' : v.state);
+  b.title = `${text} (${v.settings.profile})`;
+  b.setAttribute('aria-label', text);
+  b.replaceChildren(h('i'), h('span', { text: 'VPN' }));
+  if (was && was.state === 'connecting' && v.state === 'off') toast('A VPN nem kapcsolódott, a képtár (FTP) feltöltése így nem fog működni. A fenti VPN gombbal újrapróbálhatod.', 'warn', { timeout: 10000 });
+  const box = $('#set-vpn');
+  if (box) box.replaceWith(vpnSection());
+  clearTimeout(vpnTimer);
+  vpnTimer = setTimeout(vpnPoll, v.state === 'connecting' ? 1500 : 20000);
+}
+
+async function vpnClick() {
+  if (S.vpn.state !== 'off') { openSettings('vpn'); return; }
+  try { vpnApply(await api('/api/vpn/connect')); } catch (e) { toast(e.message, 'err'); }
+}
+
+function vpnSection() {
+  const v = S.vpn, s = v.settings;
+  const save = async ch => { try { vpnApply(await api('/api/vpn/save', Object.assign({}, S.vpn.settings, ch))); } catch (e) { toast(e.message, 'err'); } };
+  const run = path => async e => busy(e.currentTarget, async () => { try { vpnApply(await api(path)); } catch (err) { toast(err.message, 'err'); } });
+  const check = (key, t, d) => h('label', { class: 'check-row' }, h('input', { type: 'checkbox', checked: s[key], onchange: e => save({ [key]: e.target.checked }) }),
+    h('div', null, h('div', { class: 't', text: t }), h('div', { class: 'd', text: d })));
+  const pill = { connected: ['ok', 'kapcsolódva'], connecting: ['warn', 'kapcsolódik…'], off: v.failed ? ['err', 'nem kapcsolódott'] : ['muted', 'nincs kapcsolódva'] }[v.state];
+  return h('section', { class: 'set-sec', id: 'set-vpn' },
+    h('div', { class: 'set-h' }, h('div', { class: 'group-ic' }, icon('shield', 18)), h('div', null, h('h3', { text: 'VPN (OpenVPN)' }),
+      h('p', { class: 'p-sub', text: 'A képtár (FTP) a céges VPN-en át érhető el. A program az OpenVPN GUI-val kapcsolódik; a VPN jelszavát nem látja és nem tárolja, ha kell, az OpenVPN a saját ablakában kéri.' }))),
+    h('div', { class: 'set-row' },
+      h('select', { class: 'inp', 'aria-label': 'OpenVPN-profil', onchange: e => save({ profile: e.target.value }) }, v.profiles.map(p => h('option', { value: p, selected: p === s.profile, text: p }))),
+      h('span', { class: 'pill ' + pill[0], text: pill[1] }),
+      v.state === 'off' ? h('button', { class: 'btn btn-outline btn-sm', onclick: run('/api/vpn/connect') }, 'Kapcsolódás') : h('button', { class: 'btn btn-ghost btn-sm', onclick: run('/api/vpn/disconnect') }, 'Bontás')),
+    check('auto', 'Automatikus kapcsolódás', 'A program indulásakor, és FTP-feltöltés előtt, ha közben megszakadt.'),
+    check('disconnect', 'Bontás kilépéskor', 'Csak akkor bont, ha a kapcsolatot ez a program indította.'),
+    v.error ? h('div', { class: 'note err' }, icon('error'), h('div', { text: v.error })) : null);
+}
+
 const openSettings = single(async focus => {
   let st, b2;
   try { [st, b2] = await Promise.all([api('/api/settings'), b2bLoadState()]); } catch (e) { toast(e.message, 'err'); return; }
@@ -4258,14 +4312,14 @@ const openSettings = single(async focus => {
         h('div', { class: 'p-sub', text: 'Minden beállítás az első indításkori értékre áll (a régiekről másolat készül). Ha a program el sem indul rendesen: EnergofishHirlevel.exe -alaphelyzet' })),
       h('button', { class: 'btn btn-dark btn-sm', onclick: () => openFactoryReset() }, icon('reset', 15), 'Visszaállítás…')));
 
-  const nav = h('div', { class: 'set-nav' }, [['diag', 'Állapot-ellenőrzés'], ['feed', 'Cikktörzs'], ['sources', 'Partnertörzs-források'], ['ftp', 'Képtár (FTP)'], ['transfer', 'Átvitel'], ['reset', 'Alaphelyzet']].map(([id, t]) =>
+  const nav = h('div', { class: 'set-nav' }, [['diag', 'Állapot-ellenőrzés'], ['feed', 'Cikktörzs'], ['sources', 'Partnertörzs-források'], ['ftp', 'Képtár (FTP)'], S.vpn && S.vpn.available ? ['vpn', 'VPN'] : null, ['transfer', 'Átvitel'], ['reset', 'Alaphelyzet']].filter(Boolean).map(([id, t]) =>
     h('button', { type: 'button', text: t, onclick: () => { const el = document.getElementById('set-' + id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } })));
   const done = () => bg.remove();
   const bg = h('div', { class: 'modal-bg', onclick: e => onBackdrop(e, done) },
     h('div', { class: 'modal settings', role: 'dialog' },
       h('div', { class: 'mh' }, h('span', null, icon('gear', 18), ' Beállítások'), h('button', { class: 'x', title: 'Bezárás', onclick: done }, icon('x', 18))),
       nav,
-      h('div', { class: 'mb' }, diagSec, feedSec, srcSec, ftpSec, transferSec, resetSec),
+      h('div', { class: 'mb' }, diagSec, feedSec, srcSec, ftpSec, S.vpn && S.vpn.available ? vpnSection() : null, transferSec, resetSec),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-primary', text: 'Kész', onclick: done }))));
   openModal(bg, done);
   if (focus) { const el = document.getElementById('set-' + focus); if (el) el.scrollIntoView({ block: 'start' }); }

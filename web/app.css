@@ -54,6 +54,16 @@ svg.ic{flex:none;display:inline-block;vertical-align:middle;stroke:currentColor;
 .icon-btn{flex:none;width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#fff;display:grid;place-items:center;cursor:pointer}
 .icon-btn:hover{background:rgba(255,255,255,.12)}
 .camp-btn{height:38px;max-width:260px;min-width:42px;flex:0 1 auto;overflow:hidden;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#fff;display:flex;align-items:center;gap:8px;cursor:pointer;font:inherit;font-size:13px}
+.vpn-btn{height:38px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#fff;font:inherit;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;flex:none}
+.vpn-btn[hidden]{display:none}
+.vpn-btn:hover{background:rgba(255,255,255,.12)}
+.vpn-btn i{width:9px;height:9px;border-radius:50%;background:#8b8690}
+.vpn-btn.connected i{background:#5fd08a}
+.vpn-btn.failed i{background:#ff6b5e}
+.vpn-btn.connecting i{background:var(--orange);animation:vpnp 1s ease-in-out infinite alternate}
+@media (max-width:1380px){.vpn-btn{padding:0;width:30px;justify-content:center}.vpn-btn span{display:none}.brand-sub{display:none}.brand-title{font-size:13.5px}}
+@keyframes vpnp{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.vpn-btn.connecting i{animation:none}}
 .camp-btn:hover{background:rgba(255,255,255,.12)}
 .camp-btn .camp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .camp-btn .camp-name.unsaved{opacity:.7;font-style:italic}

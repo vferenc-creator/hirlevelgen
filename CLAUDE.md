@@ -117,6 +117,7 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 | `app_feed.go` | cikktörzs: országonkénti `FeedStore`, automatikus ország a célcsoportból, keresés, képek |
 | `app_ftp.go` | FTP-beállítások, kapcsolat (FTPS/TLS1.2/sima tartalékkal: `ftpModes`, `dataConnFailed`), feltöltés, képviselőfotó-feltöltés (`apiRepPhoto`), képtár-böngésző (`apiAssetsBrowse`) |
 | `app_postmark.go` | Postmark-beállítások, ellenőrzés (`preflight`), küldés (`startSendJob`), napló, visszajelzések CSV, leiratkozó-import, teszt-napló törlés |
+| `app_vpn.go`, `vpn_windows.go` | automatikus OpenVPN a képtár FTP-jéhez: `StartVPN` (induláskor; `-beallitasok` mappával soha), `ensureVPN` (FTP előtt, max. 30 mp), `vpnHint`; beállítás: `vpn.json` (alapból az „energofish” nevű profil automatikus); a GUI-t parancssorból kéri (`--command connect`), állapot: `openvpn.exe` + a GUI kapcsolatnaplója (`vpnLogState`); a profil tartalmát és a jelszót nem olvassa. Teszt: `EF_UITESZT_VPN` mappa (`vpnFake`), a `uitest/lib.js` mindig megadja |
 | `app_schedule.go` | időzített küldés (`idozites.json`, 15 s ticker, 15 perc türelmi idő, `missed`), `writeFileAtomic` |
 | `app_settings.go` | beállítások, alaphelyzet, mappák |
 | `app_templates.go` | sablonimport (html/zip), törlés, átnevezés, `handleAsset` (könyvtár → LocalDir → 302 a webes képtárra) |
@@ -321,7 +322,7 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
-- **2026-12-24 · 1.4.51 (készül)** – felületi okosítás **1. kör** (az ügynökös végigjárás alapján, a felhasználó „mehet”-je):
+- **2026-12-24 · 1.4.51 (készül)** – automatikus OpenVPN-kapcsolódás induláskor (a felhasználó kérése, a gépén kipróbálva: ~14 mp, kérdés nélkül); `uitest/scenarios/25-vpn.js`; felületi okosítás **1. kör** (az ügynökös végigjárás alapján, a felhasználó „mehet”-je):
   mintaszöveg-őr; ujjlenyomat az Ellenőrzéshez (`fingerprints`, `pmSig` a tartalommal); küldés előtti összefoglaló
   (`sendSummary`, `lastTest`); több cikkszám (`splitCodes`); saját küldési név a másolatnak (`newSendName`);
   `uitest/scenarios/24-mintaor.js` (a többi csoport előkészítése elfogadja a mintát, `sample: true` nélkül). Dok. 1.8.

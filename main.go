@@ -109,6 +109,10 @@ func main() {
 	}
 	addr := ln.Addr().(*net.TCPAddr)
 	app.StartScheduler() // időzített küldés
+	if !*smoke && !*noOpen || os.Getenv("EF_UITESZT_VPN") != "" {
+		app.StartVPN(*cfgDir != "") // a képtár FTP-jéhez
+		defer app.StopVPN()
+	}
 	srv := &http.Server{Handler: hostGuard(addr.Port, app.routes()), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {

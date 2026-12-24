@@ -363,6 +363,7 @@ func (a *App) ftpConnect(ctx context.Context, s FTPSettings, pw string) (*ftp.Se
 	if pw == "" {
 		return nil, false, "", errors.New("nincs megadva az FTP jelszó")
 	}
+	a.ensureVPN(ctx)
 	addr := net.JoinHostPort(s.Host, strconv.Itoa(s.Port))
 	dial := func(m ftpMode) (*ftp.ServerConn, error) {
 		opts := []ftp.DialOption{ftp.DialWithContext(ctx), ftp.DialWithTimeout(30 * time.Second)}
@@ -396,6 +397,10 @@ func (a *App) ftpConnect(ctx context.Context, s FTPSettings, pw string) (*ftp.Se
 				i = len(modes) - 2
 				lastErr = err
 				continue
+			}
+			var te *textproto.Error
+			if hint := a.vpnHint(); hint != "" && !errors.As(err, &te) { // a szerver el sem érhető (nem a szerver utasított el)
+				return nil, false, "", fmt.Errorf("%w%s", ftpError(err), hint)
 			}
 			return nil, false, "", ftpError(err)
 		}

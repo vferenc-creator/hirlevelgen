@@ -193,6 +193,9 @@ async function startApp(exe, work, fakes, samePort) {
   fs.mkdirSync(pick, { recursive: true });
   const env = Object.assign({}, process.env, { EF_UITESZT_VALASZTO: pick, POSTMARK_API_URL: fakes.base + '/pm' });
   delete env.WEBGALAMB_TOKEN_B2B_HU;
+  // hamis VPN (mindig megadva, hogy a teszt a gép valódi OpenVPN-jéhez soha ne nyúljon); profil nélkül nem látszik
+  const vpn = env.EF_UITESZT_VPN = path.join(work, 'vpn');
+  fs.mkdirSync(vpn, { recursive: true });
   const proc = spawn(exe, ['-bongeszo', '-nem-nyit', '-port', String(port), '-beallitasok', cfg], { env, windowsHide: true });
   let out = '';
   proc.stdout.on('data', d => { out += d; });
@@ -201,7 +204,7 @@ async function startApp(exe, work, fakes, samePort) {
   for (let i = 0; i < 100; i++) {
     try {
       await new Promise((res, rej) => http.get(url, r => { r.resume(); r.statusCode === 200 ? res() : rej(new Error('' + r.statusCode)); }).on('error', rej));
-      return { proc, url, port, cfg, pick, log: () => out, naplo: () => { try { return fs.readFileSync(path.join(cfg, 'naplo.txt'), 'utf8'); } catch (e) { return ''; } } };
+      return { proc, url, port, cfg, pick, vpn, log: () => out, naplo: () => { try { return fs.readFileSync(path.join(cfg, 'naplo.txt'), 'utf8'); } catch (e) { return ''; } } };
     } catch (e) {
       if (proc.exitCode !== null) throw new Error('a program kilépett: ' + out);
       await new Promise(r => setTimeout(r, 150));
