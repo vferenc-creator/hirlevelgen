@@ -58,12 +58,14 @@ func TestLastTestSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	flushOnCleanup(t, app)
 	app.lastTest = &lastTest{Fingerprint: "abc"}
 	app.saveNow()
 	again, err := NewApp(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
+	flushOnCleanup(t, again)
 	if again.lastTest == nil || again.lastTest.Fingerprint != "abc" {
 		t.Error("elveszett a belső teszt emléke")
 	}

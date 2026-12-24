@@ -379,6 +379,9 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
 - A kampány küldési neve = a küldési napló neve = a dupla küldés elleni védelem. Mentéskor soha nem maradhat üres,
   megnyitáskor a kapott nevet vissza kell írni, éles küldéskor / időzítéskor a használt név a kampányfájlba kerül
   (`rememberSendName`; 1.4.51 előtt, a kiadás előtti hibakeresésben derült ki, hogy enélkül kétszer ment volna ki).
+- Egyszer (2026-12-24) a kiadás egységtesztje teljesen megállt: egy szál „Suspended” maradt, a Go saját időkorlátja sem futott le.
+  Kb. 440 terheléses futásban nem ismétlődött, az oka nem bizonyított (a Go Windows-os szálfelfüggesztése gyanús). A kiadásban
+  ezért `-timeout 2m`. Ha megint előjön: a folyamat szálait és kiírását kell menteni, nem vakon újrafuttatni.
 - Kiadás előtt érdemes egy független ügynökkel is átnézetni az új részeket: olyat is talál, amit a saját tesztek nem.
 
 ## 10. A felhasználó preferenciái

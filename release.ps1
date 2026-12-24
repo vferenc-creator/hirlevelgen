@@ -148,7 +148,7 @@ try {
     $checkCmd = { param($rest) "& $(& $q (Join-Path $root 'scripts\kiadas-ellenorzes.ps1')) -Exe $(& $q $exe) -Work $(& $q $work) $rest" }
     $tasks = @(
         New-Task 'go vet' $root "& $(& $q $Go) vet ./..."
-        New-Task 'egységtesztek' $root "& $(& $q $Go) test ./..."
+        New-Task 'egységtesztek' $root "& $(& $q $Go) test -timeout 2m ./..."
         New-Task 'fordítás' $root ("`$env:GOOS = 'windows'; `$env:GOARCH = 'amd64'; `$env:CGO_ENABLED = '0'; " +
             "& $(& $q $Go) build -trimpath -ldflags '-s -w -H windowsgui -X main.version=$Version' -o $(& $q $exe) .")
         New-Task 'önteszt' $root (& $checkCmd '-Check onteszt') @('fordítás')

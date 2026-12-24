@@ -157,6 +157,7 @@ func TestSettingsPersist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	flushOnCleanup(t, app)
 	loadDemoPartners(t, app)
 	app.mu.Lock()
 	app.state.Content["meta.subject"] = "Mentett tárgy"
@@ -171,6 +172,7 @@ func TestSettingsPersist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	flushOnCleanup(t, app2)
 	if app2.state.Content["meta.subject"] != "Mentett tárgy" || app2.state.Template != "v2-waterside" {
 		t.Errorf("nem töltődött vissza: %q %q", app2.state.Content["meta.subject"], app2.state.Template)
 	}
@@ -335,6 +337,7 @@ func TestAPIB2B(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	flushOnCleanup(t, app)
 	app.state.Output.Dir = filepath.Join(t.TempDir(), "kimenet")
 	app.b2b.RetryDelay = time.Millisecond
 	srv := httptest.NewServer(app.routes())
@@ -488,6 +491,7 @@ func TestAPIB2B(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	flushOnCleanup(t, app2)
 	if app2.excel == nil || app2.excel.Source != "b2b" || len(app2.excel.Partners) != 7 || len(app2.b2bSet.Presets) != 1 || app2.excel.Partners[0].Unsubscribe == "" {
 		t.Fatalf("visszaállítás: %+v", app2.excel)
 	}
@@ -505,6 +509,7 @@ func TestB2BImportFileAndSourcesFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	flushOnCleanup(t, app)
 	app.importSourcesFiles()
 	if _, err := os.Stat(filepath.Join(dir, sourcesImportFile)); !os.IsNotExist(err) {
 		t.Error("a nyílt szöveges forrásfájl nem törlődött")
@@ -565,6 +570,7 @@ func TestBadExcelAndFactoryReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	flushOnCleanup(t, app)
 	loadDemoPartners(t, app)
 	// partner nélküli Excel: elutasítva, a korábbi lista marad
 	f := excelize.NewFile()
@@ -606,6 +612,7 @@ func TestBadExcelAndFactoryReset(t *testing.T) {
 		t.Error("a mentés nem a régi beállításokat tartalmazza")
 	}
 	app2, _ := NewApp(dir)
+	flushOnCleanup(t, app2)
 	if app2.state.Content["meta.subject"] == "Átírt tárgy" || len(app2.state.Products) != 6 || app2.excel != nil || len(app2.b2bSet.Presets) != 1 {
 		t.Errorf("alapállapot: %q %d %v %d", app2.state.Content["meta.subject"], len(app2.state.Products), app2.excel != nil, len(app2.b2bSet.Presets))
 	}
@@ -614,6 +621,7 @@ func TestBadExcelAndFactoryReset(t *testing.T) {
 	}
 	call(t, srv, app.token, "/api/settings/reset", map[string]any{"sources": true, "b2b": true})
 	app3, _ := NewApp(dir)
+	flushOnCleanup(t, app3)
 	if src, _ := app3.sourceFor("B2B_HU"); src != "" || len(app3.b2bSet.Presets) != 0 {
 		t.Error("a források / halmazok nem törlődtek")
 	}
@@ -633,6 +641,7 @@ func TestB2BVariablesInPreview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	flushOnCleanup(t, app)
 	app.state.Output.Dir = filepath.Join(t.TempDir(), "kimenet")
 	if _, err := app.b2b.ImportData("B2B_HU", data, "minta.json", false); err != nil {
 		t.Fatal(err)
@@ -687,6 +696,7 @@ func TestAPIB2BMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	flushOnCleanup(t, app)
 	if _, err := app.b2b.ImportData("B2B_HU", data, "minta.json", false); err != nil {
 		t.Fatal(err)
 	}
@@ -763,6 +773,7 @@ func TestAPIPostmarkSend(t *testing.T) {
 	data, _ := os.ReadFile("internal/hirlevel/testdata/b2b-minta.json")
 	dir := t.TempDir()
 	app, err := NewApp(dir)
+	flushOnCleanup(t, app)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -922,6 +933,7 @@ func TestAPIPostmarkSend(t *testing.T) {
 // generálás – címenként egy levél; hibás fájlnál érthető magyar hiba a fájlnévvel.
 func TestWebgalambImportAndGenerate(t *testing.T) {
 	app, err := NewApp(t.TempDir())
+	flushOnCleanup(t, app)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1002,6 +1014,7 @@ func TestWebgalambImportAndGenerate(t *testing.T) {
 func TestFTPSettings(t *testing.T) {
 	dir := t.TempDir()
 	app, err := NewApp(dir)
+	flushOnCleanup(t, app)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1177,6 +1190,7 @@ func TestScheduledSend(t *testing.T) {
 	defer pm.Close()
 	data, _ := os.ReadFile("internal/hirlevel/testdata/b2b-minta.json")
 	app, err := NewApp(t.TempDir())
+	flushOnCleanup(t, app)
 	if err != nil {
 		t.Fatal(err)
 	}
