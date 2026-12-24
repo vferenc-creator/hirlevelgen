@@ -48,6 +48,12 @@ module.exports = async ctx => {
     await m.getByText(/Nincs a cikktörzsben \(1\): NINCS-999/).waitFor();
     await m.getByRole('button', { name: 'Mind hozzáadása (3)' }).click();
     await page.waitForFunction(() => S.state.products.length === 3);
+    // keresés közben kitörölt, majd gyorsan visszaírt lista: nem maradhat üres
+    await page.evaluate(() => { const f = window.fetch; window.__fetch = f; window.fetch = async (u, o) => { const r = await f(u, o); if (/feed\/products/.test(String(u))) await new Promise(x => setTimeout(x, 300)); return r; }; });
+    await paste(codes.slice(0, 2).join('\n'));
+    await q.evaluate(async el => { const v = el.value; el.value = ''; await new Promise(x => setTimeout(x, 400)); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await m.getByText('2 cikkszám: 2 megtalálva').waitFor({ timeout: 3000 });
+    await page.evaluate(() => { window.fetch = window.__fetch; });
     // az ár átállítása a lista megjelenése után is érvényes
     await paste(codes.join('\n'));
     await m.getByText('3 már a listában van').waitFor();

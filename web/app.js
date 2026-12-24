@@ -1653,7 +1653,7 @@ function splitCodes(q) {
 
 function openPicker() {
   const o = feedOpts();
-  let results = [], sel = 0, added = 0, seq = 0, lastQ = null, multi = null;
+  let results = [], sel = 0, added = 0, seq = 0, lastQ = null, drawnQ = null, multi = null;
   const statusBox = h('div', { class: 'pk-status' });
   const list = h('div', { class: 'pk-list', role: 'listbox' });
   const search = h('input', { class: 'inp pk-q', type: 'search', placeholder: 'Cikkszám vagy név, pl. 10000-327 vagy wizard crab', spellcheck: false, autocomplete: 'off' });
@@ -1662,7 +1662,7 @@ function openPicker() {
 
   const seg = (label, key, opts, def) => h('div', { class: 'pk-opt' }, h('span', { class: 'label-caps', text: label }),
     h('div', { class: 'seg' }, opts.map(([v, t, tip]) => h('button', { type: 'button', class: (o[key] || def) === v ? 'on' : '', title: tip || null, text: t,
-      onclick: e => { o[key] = v; $$('button', e.currentTarget.parentNode).forEach(b => b.classList.toggle('on', b === e.currentTarget)); syncSoon(); if (multi) { lastQ = null; doSearch(); } else drawList(); } }))));
+      onclick: e => { o[key] = v; $$('button', e.currentTarget.parentNode).forEach(b => b.classList.toggle('on', b === e.currentTarget)); syncSoon(); lastQ = null; doSearch(); } }))));
   let feedCountryDraw = null; // a cikktörzs-választó újrarajzolása (lásd feedCountryOpt)
   const optsBar = h('div', { class: 'pk-opts' },
     seg('Ár', 'price', [['retail', 'Kisker bruttó', 'Kisker_brutto (akció esetén az akciós ár)'], ['wholesale', 'Nagyker nettó', 'Nagyker_netto „+ áfa” jelöléssel'], ['none', 'Ne töltse ki']], 'retail'),
@@ -1752,6 +1752,7 @@ function openPicker() {
 
   function drawList() {
     const q = search.value.trim();
+    drawnQ = q;
     if (!S.feed || !S.feed.ready) { list.replaceChildren(); return; }
     if (!q) {
       list.replaceChildren(h('div', { class: 'pk-empty' }, icon('search', 28),
@@ -1823,14 +1824,14 @@ function openPicker() {
   function doSearch() {
     const q = search.value.trim();
     if (q !== lastQ) { lastQ = q; pending = runSearch(q); }
-    return pending;
+    // közben kitörölt, majd ugyanúgy visszaírt szöveg: az eredmény megvan, csak nem az látszik
+    return pending.then(() => { if (q === lastQ && q === search.value.trim() && q !== drawnQ) drawList(); });
   }
 
   async function runSearch(q) {
-    results = [];
     const my = ++seq;
-    multi = null;
-    if (!q || !S.feed || !S.feed.ready) { results = []; moreNote = null; drawList(); return; }
+    const fail = e => { if (my !== seq) return; results = []; multi = null; toast(e.message, 'err'); };
+    if (!q || !S.feed || !S.feed.ready) { results = []; multi = null; moreNote = null; drawList(); return; }
     const codes = splitCodes(q);
     if (codes.length > 1) {
       try {
@@ -1839,20 +1840,21 @@ function openPicker() {
         if (r.products.length) {
           const seen = new Set();
           multi = { products: r.products.filter(p => !seen.has(p.code) && seen.add(p.code)), missing: r.missing };
-          moreNote = null;
+          results = []; moreNote = null;
           drawList();
           return;
         } // egyik sem cikkszám („10729 300 101”): sima keresés az egész szövegre
-      } catch (e) { toast(e.message, 'err'); return; }
+      } catch (e) { fail(e); return; }
     }
     try {
       const r = await api('/api/feed/search', { q, limit: 60 });
       if (my !== seq) return;
+      multi = null;
       results = r.results || [];
       sel = 0;
       moreNote = r.more ? h('div', { class: 'pk-more', text: 'Csak az első 60 találat látszik – pontosítsd a keresést.' }) : null;
       drawList();
-    } catch (e) { toast(e.message, 'err'); }
+    } catch (e) { fail(e); }
   }
   const searchSoon = debounce(doSearch, 140);
 
