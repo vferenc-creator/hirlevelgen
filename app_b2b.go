@@ -172,7 +172,7 @@ func (a *App) saveSources(m map[string]string) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	return h.ReplaceFile(tmp, path)
 }
 
 // sourceFor a célcsoport forráscíme: környezeti változó (WEBGALAMB_TOKEN_B2B_HU…) vagy a mentett.

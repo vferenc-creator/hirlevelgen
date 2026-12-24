@@ -119,7 +119,7 @@ func (a *App) savePostmarkSettings(s PostmarkSettings) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	return h.ReplaceFile(tmp, p)
 }
 
 func (a *App) loadPostmarkTokens() postmarkTokens {
@@ -169,7 +169,7 @@ func (a *App) savePostmarkTokens(t postmarkTokens) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	return h.ReplaceFile(tmp, p)
 }
 
 // unsubList az importált leiratkozott címek (kisbetűvel).

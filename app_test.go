@@ -30,6 +30,7 @@ func newTestServer(t *testing.T) (*App, *httptest.Server) {
 	}
 	app.state.Output.Dir = filepath.Join(t.TempDir(), "kimenet")
 	srv := httptest.NewServer(app.routes())
+	flushOnCleanup(t, app) // a szerver leállítása után fut (fordított sorrend)
 	t.Cleanup(srv.Close)
 	return app, srv
 }

@@ -259,7 +259,9 @@ func (a *App) finishSchedule(status, msg string) {
 		return
 	}
 	s.Status, s.Message, s.Finished = status, msg, time.Now()
-	_ = a.saveSchedule(s)
+	if err := a.saveSchedule(s); err != nil {
+		log.Printf("időzített küldés: az állapot mentése nem sikerült: %v", err)
+	}
 	log.Printf("időzített küldés: %s – %s", status, msg)
 }
 
@@ -338,5 +340,5 @@ func writeFileAtomic(p string, data []byte) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	return h.ReplaceFile(tmp, p)
 }

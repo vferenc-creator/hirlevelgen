@@ -77,6 +77,7 @@ type App struct {
 	vpn          vpnState
 	configPath   string
 	saveTimer    *time.Timer
+	saveMu       sync.Mutex // egyszerre egy beállításmentés (közös ideiglenes fájl)
 	assets       fs.FS
 	web          fs.FS
 	mode         string // "webview" vagy "browser"
@@ -221,6 +222,8 @@ func (a *App) scheduleSave() {
 }
 
 func (a *App) saveNow() {
+	a.saveMu.Lock()
+	defer a.saveMu.Unlock()
 	a.mu.Lock()
 	s := Saved{Version: savedVersion, State: a.state, B2B: a.b2bSet, Campaign: a.campaign, CampaignName: a.campaignName, LastTest: a.lastTest}
 	data, err := json.MarshalIndent(s, "", "  ")
@@ -232,7 +235,9 @@ func (a *App) saveNow() {
 	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o644); err == nil {
-		_ = os.Rename(tmp, path)
+		if err := h.ReplaceFile(tmp, path); err != nil {
+			log.Printf("a beállítások mentése nem sikerült: %v", err)
+		}
 	}
 }
 

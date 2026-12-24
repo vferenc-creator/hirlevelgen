@@ -80,7 +80,7 @@ func (a *App) saveFTPSettings(s FTPSettings) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	return h.ReplaceFile(tmp, p)
 }
 
 func (a *App) loadFTPPassword() string {
@@ -128,7 +128,7 @@ func (a *App) saveFTPPassword(pw string) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	return h.ReplaceFile(tmp, p)
 }
 
 func (s FTPSettings) configured() bool {

@@ -373,6 +373,9 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
 - A felhasználó által feltöltött fájlok (zip, docx, html) megbízhatatlan adatok: külön üres mappába
   bontani, Python `-I`-vel olvasni, és valódi adatot nem commitolni.
 
+- Windowson az `os.Rename` elbukik, ha a célfájlt valaki épp olvassa → atomi mentéshez mindig `h.ReplaceFile`
+  (1.4.51; egy ritkán bukó teszt mögött ez a valódi hiba volt – ritka tesztbukást nem szabad vakon újrafuttatni).
+
 ## 10. A felhasználó preferenciái
 
 - Magyarul, laikus nyelven, rövid összefoglalókkal; a kész kiadásról szóljunk („kiadtam az 1.4.xx-et”).
