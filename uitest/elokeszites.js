@@ -21,6 +21,10 @@ module.exports = async (ctx, opts) => {
       S.state.feed = Object.assign({}, S.state.feed, { urls, url: urls.hu });
       S.state.content['assets.base'] = a.assets;
       S.state.output.dir = a.out;
+      if (!a.sample) { // a mintaszöveg-őrt a 24-mintaor próbálja; a többi teszt a mintatartalommal küld
+        S.state.content['meta.sampleOk'] = S.fields.filter(f => !['hirelem', 'bejelentes', 'akcio', 'tajekoztato'].includes(f.group)).map(f => f.key).concat('products').join(',');
+        S.state.content['footer.address'] = '1234 Minta, Fő u. 1. · 01-09-000000 · 00000000-2-00';
+      }
       await syncNow();
       if (a.src) await api('/api/b2b/sources', { text: a.src });
       for (const g of a.groups) {
@@ -40,7 +44,7 @@ module.exports = async (ctx, opts) => {
       await new Promise(r => setTimeout(r, 900)); // a program késleltetve ment
       if (a.tab) ls('tab', a.tab);
     }, { base: fakes.base, assets: opts.assets || fakes.base + '/kepek', out, groups, load: opts.load === undefined ? groups[0] : opts.load, filter: opts.filter || {},
-      src: groups.map(g => `${g.replace('_', ' ')}: ${fakes.base}/export.json?group=${g}&action=export&token=${B2B_TOKENS[g]}`).join('\n'),
+      sample: !!opts.sample, src: groups.map(g => `${g.replace('_', ' ')}: ${fakes.base}/export.json?group=${g}&action=export&token=${B2B_TOKENS[g]}`).join('\n'),
       products: opts.products, pm: opts.postmark ? PM_TOKEN : '', tab: opts.tab || '' });
     await ctx.open();
     const got = await page.evaluate(() => ({ partners: S.excel ? S.excel.partners.length : 0, products: S.state.products.length }));

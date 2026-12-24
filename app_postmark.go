@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/csv"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -335,6 +337,8 @@ type sendRequest struct {
 	Emails   []string `json:"emails"`
 	SkipSync bool     `json:"skipSync"`
 	Confirm  int      `json:"confirm"`
+	// Fingerprint az Ellenőrzéskor kapott ujjlenyomat: ha a levél azóta változott, nem indul küldés
+	Fingerprint string `json:"fingerprint"`
 	// snap: időzített küldésnél a beütemezéskor rögzített tartalom, termékek és sablon
 	snap *sendSchedule
 }
@@ -351,6 +355,41 @@ type sendPrep struct {
 	partners   []h.Partner
 	only       []int
 	tpl        *h.Template
+	mailFP     string // a levél tartalmának ujjlenyomata (tartalom, termékek, sablon)
+	fullFP     string // ugyanaz a küldési beállításokkal együtt
+	samples    []h.Issue
+}
+
+// lastTest a legutóbbi sikeres belső teszt: melyik tartalomból és mikor ment.
+type lastTest struct {
+	Fingerprint string    `json:"fingerprint"`
+	At          time.Time `json:"at"`
+}
+
+// fingerprints a levél ujjlenyomatai. A termékek képváltozatai és cikktörzs-adatai a háttérben töltődnek,
+// a levelet nem érintik, ezért kimaradnak.
+func fingerprints(c h.Content, products []h.Product, tpl *h.Template, s PostmarkSettings) (mail, full string) {
+	list := h.SelectedProducts(products)
+	for i := range list {
+		list[i].Images, list[i].Feed = nil, nil
+	}
+	c = cloneContent(c)
+	delete(c, h.SampleOKKey) // az elfogadás a levélen nem változtat
+	s.Campaign = ""
+	sum := func(v ...any) string {
+		b, _ := json.Marshal(v)
+		x := sha256.Sum256(b)
+		return hex.EncodeToString(x[:12])
+	}
+	return sum(c, list, tpl.ID, tpl.Raw), sum(c, list, tpl.ID, tpl.Raw, s)
+}
+
+// checkFingerprint hibát ad, ha a levél vagy a küldési beállítás az Ellenőrzés óta változott.
+func (p *sendPrep) checkFingerprint(req sendRequest) error {
+	if req.Fingerprint != "" && req.Fingerprint != p.fullFP {
+		return errors.New("a levél vagy a küldési beállítás az ellenőrzés óta megváltozott – nyomd meg újra az Ellenőrzés gombot")
+	}
+	return nil
 }
 
 // resolveOnly a felület kijelölését a program mostani listájára fordítja. A partnertörzs frissítése
@@ -515,6 +554,20 @@ func (a *App) prepareSend(ctx context.Context, req sendRequest, sync bool) (*sen
 		Config: h.SendConfig{From: s.From, Stream: s.Stream, UTM: s.UTM, TrackOpens: s.TrackOpens, TrackLinks: s.TrackLinks, OneClick: s.OneClick,
 			ReplyToRep: s.ReplyToRep, TestAddresses: s.TestAddresses, TestCount: s.TestCount},
 		Campaign: req.Campaign, Mode: req.Mode, Handling: handling, Suppressed: suppressed, Unsubs: a.unsubList(), Log: sendLog})
+	prep.mailFP, prep.fullFP = fingerprints(prep.content, prep.products, prep.tpl, s)
+	for _, is := range h.DropAccepted(append(append(h.ValidateContent(prep.content, prep.products, prep.tpl), h.ValidateItems(prep.content, prep.products, prep.tpl)...),
+		h.ValidateSamples(prep.content, prep.products, prep.tpl, a.defaults, a.defProds)...), prep.content) {
+		if is.Sample {
+			prep.samples = append(prep.samples, is)
+		}
+	}
+	if msg := h.SampleSummary(prep.samples); msg != "" {
+		if req.Mode == h.ModeLive {
+			extraErr = append(extraErr, msg+" Írd át, vagy ha szándékos, fogadd el a mezőnél az „Így jó” gombbal.")
+		} else {
+			extraWarn = append(extraWarn, msg+" Éles küldésnél ez már hiba lesz.")
+		}
+	}
 	prep.plan.Errors = append(extraErr, prep.plan.Errors...)
 	prep.plan.Warnings = append(extraWarn, prep.plan.Warnings...)
 	if req.Mode == h.ModeInternal {
@@ -532,7 +585,12 @@ func (a *App) sendResponse(prep *sendPrep, extra map[string]any) map[string]any 
 		prep.plan.Warnings = []string{}
 	}
 	out := map[string]any{"plan": prep.plan, "stream": streamView(prep.stream), "suppressed": prep.suppressed, "logPath": prep.logPath,
-		"ok": len(prep.plan.Errors) == 0}
+		"ok": len(prep.plan.Errors) == 0, "fingerprint": prep.fullFP}
+	a.mu.Lock()
+	if a.lastTest != nil && a.lastTest.Fingerprint == prep.mailFP {
+		out["testedAt"] = a.lastTest.At
+	}
+	a.mu.Unlock()
 	for k, v := range extra {
 		out[k] = v
 	}
@@ -637,6 +695,9 @@ func (a *App) apiPostmarkSend(w http.ResponseWriter, r *http.Request) (any, erro
 	if err != nil || early != nil {
 		return early, err
 	}
+	if err := prep.checkFingerprint(req); err != nil {
+		return nil, err
+	}
 	if len(prep.plan.Errors) > 0 {
 		return nil, errors.New(strings.Join(prep.plan.Errors, " "))
 	}
@@ -674,6 +735,12 @@ func (a *App) startSendJob(prep *sendPrep, mode, campaign string, done func(h.Se
 		}
 		cancelled := job.Cancelled
 		job.mu.Unlock()
+		if mode == h.ModeInternal && err == nil && pr.OK > 0 && pr.Failed == 0 && !cancelled {
+			a.mu.Lock()
+			a.lastTest = &lastTest{Fingerprint: prep.mailFP, At: time.Now()}
+			a.scheduleSave()
+			a.mu.Unlock()
+		}
 		log.Printf("Postmark küldés (%s, %s): %d/%d kész, %d sikeres, %d hibás, %d bizonytalan", mode, s.Campaign, pr.Done, pr.Total, pr.OK, pr.Failed, pr.Uncertain)
 		if done != nil {
 			done(pr, err, cancelled)

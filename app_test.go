@@ -778,6 +778,7 @@ func TestAPIPostmarkSend(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "kimenet")
 	app.state.Output.Dir = out
 	app.state.Content["assets.base"] = "https://kepek.example.com/hirlevel"
+	acceptSamples(app)
 	if _, err := app.b2b.ImportData("B2B_HU", data, "minta.json", false); err != nil {
 		t.Fatal(err)
 	}
@@ -1190,6 +1191,7 @@ func TestScheduledSend(t *testing.T) {
 	}
 	app.state.Output.Dir = filepath.Join(t.TempDir(), "kimenet")
 	app.state.Content["assets.base"] = "https://kepek.example.com/hirlevel"
+	acceptSamples(app)
 	app.state.Content["note.body"] = "Beütemezett szöveg"
 	if _, err := app.b2b.ImportData("B2B_HU", data, "minta.json", false); err != nil {
 		t.Fatal(err)
@@ -1351,5 +1353,72 @@ func TestScheduleMissedAtStart(t *testing.T) {
 			t.Errorf("%v: %+v, várt: %s", c.ago, s, c.want)
 		}
 		a.Quit()
+	}
+}
+
+// acceptSamples a mintaszöveg-őr kikapcsolása a mintatartalommal küldő tesztekben.
+func acceptSamples(app *App) {
+	var keys []string
+	for _, f := range h.Fields {
+		keys = append(keys, f.Key)
+	}
+	app.state.Content[h.SampleOKKey] = strings.Join(append(keys, h.SampleProductsKey), ",")
+	app.state.Content["footer.address"] = "1234 Minta, Fő u. 1. · 01-09-000000 · 00000000-2-00"
+}
+
+func TestSampleGuardAndFingerprint(t *testing.T) {
+	app, _ := newTestServer(t)
+	tpl := h.FindTemplate(app.tpls(), "v1")
+	c, prods := cloneContent(app.defaults), append([]h.Product{}, app.defProds...)
+	get := func() []h.Issue {
+		return h.DropAccepted(append(h.ValidateContent(c, prods, tpl), h.ValidateSamples(c, prods, tpl, app.defaults, app.defProds)...), c)
+	}
+	has := func(key string) bool {
+		for _, is := range get() {
+			if is.Sample && is.Key == key {
+				return true
+			}
+		}
+		return false
+	}
+	for _, k := range []string{"meta.subject", "note.body", "footer.address", h.SampleProductsKey} {
+		if !has(k) {
+			t.Errorf("a minta nincs jelezve: %s", k)
+		}
+	}
+	c[h.SampleOKKey] = "meta.subject,footer.address,products"
+	if has("meta.subject") || has(h.SampleProductsKey) || !has("footer.address") || !has("note.body") {
+		t.Error("elfogadás: a tárgy és a termékek igen, a lábléc címe soha")
+	}
+	c["note.body"] = "Saját szöveg"
+	if has("note.body") {
+		t.Error("átírt mező is mintának számít")
+	}
+	// termék nélküli sablonnál az ajánlat mintája nem számít
+	for _, is := range h.ValidateSamples(c, prods, h.FindTemplate(app.tpls(), "v13"), app.defaults, app.defProds) {
+		if strings.HasPrefix(is.Key, "offer.") || is.Key == h.SampleProductsKey {
+			t.Errorf("v13: %s", is.Key)
+		}
+	}
+
+	s := defaultPostmarkSettings()
+	m1, f1 := fingerprints(c, prods, tpl, s)
+	prods[0].Images = []h.FeedImage{{ID: "x"}}
+	s.Campaign = "más"
+	c[h.SampleOKKey] = ""
+	if m, f := fingerprints(c, prods, tpl, s); m != m1 || f != f1 {
+		t.Error("a levelet nem érintő változás nem számít")
+	}
+	s.From = "Más <mas@energofish.hu>"
+	if m, f := fingerprints(c, prods, tpl, s); m != m1 || f == f1 {
+		t.Error("a feladó változása csak a teljes ujjlenyomatot érinti")
+	}
+	prods[0].Price = "1 Ft"
+	if m, _ := fingerprints(c, prods, tpl, s); m == m1 {
+		t.Error("az ár változása nem látszik")
+	}
+	p := &sendPrep{fullFP: f1}
+	if p.checkFingerprint(sendRequest{Fingerprint: "regi"}) == nil || p.checkFingerprint(sendRequest{Fingerprint: f1}) != nil || p.checkFingerprint(sendRequest{}) != nil {
+		t.Error("ujjlenyomat-ellenőrzés")
 	}
 }

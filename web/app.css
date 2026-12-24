@@ -239,7 +239,18 @@ table.pt{width:100%;border-collapse:collapse;font-size:13px}
 .pt .c-row{width:44px;color:var(--faint);font-variant-numeric:tabular-nums}
 .pt .c-st{width:36px;text-align:center}
 .p-name{font-weight:700}
-.p-sub{font-size:12px;color:var(--muted);word-break:break-all}
+.p-sub{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.ok-sample{white-space:nowrap}
+.msg .ok-sample{margin-right:8px}
+.note .ok-sample{margin-left:8px}
+.issue .ok-sample{align-self:center;font-size:13px}
+.sum-list{display:grid;grid-template-columns:minmax(110px,max-content) minmax(0,1fr);gap:7px 16px;margin:14px 0;padding:14px 16px;background:var(--soft);border-radius:10px;font-size:13.5px;white-space:normal}
+.sum-list dt{color:var(--muted)}
+.sum-list dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.sum-list .w{color:var(--rust)}
+.pk-multi{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pk-multi .grow{flex:1;min-width:200px}
+.pk-mrow{display:grid;grid-template-columns:minmax(120px,max-content) minmax(0,1fr) max-content;gap:12px;padding:9px 16px;border-bottom:1px solid var(--line);font-size:13.5px}
 .rep{display:flex;align-items:center;gap:10px;min-width:0}
 .avatar{width:32px;height:32px;border-radius:50%;background:var(--orange);color:var(--ink);font-weight:800;font-size:12px;display:grid;place-items:center;flex:none;overflow:hidden;background-size:cover;background-position:center}
 .rep-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

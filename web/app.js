@@ -508,17 +508,20 @@ const openCampaigns = single(async () => {
   try { data = await api('/api/campaigns'); } catch (e) { toast(e.message, 'err'); return; }
   const body = h('div');
   const done = () => bg.remove();
-  const apply = r => { data = r; S.campaign = r.current || null; renderCampaignBtn(); draw(); };
+  const apply = r => {
+    data = r; S.campaign = r.current || null; renderCampaignBtn(); draw();
+    if (r.sendName) { S.pmCampaign = r.sendName; if (S.pm) { S.pm.settings.campaign = r.sendName; if (S.tab === 'kuldes') renderSend(); } }
+  };
   const run = async (btn, fn) => busy(btn, async () => { try { await fn(); } catch (e) { toast(e.message, 'err', { timeout: 10000 }); } });
 
   const saveAs = async btn => {
     const name = await promptBox('Mentés új kampányként', 'A kampány neve', S.campaign ? S.campaign.name + ' (új)' : defaultCampaignName(), 'Mentés');
     if (!name) return;
-    await run(btn, async () => { await syncNow(); apply(await api('/api/campaigns/save', { name })); toast(`A kampány elmentve: ${name}`, 'ok'); });
+    await run(btn, async () => { await syncNow(); apply(await api('/api/campaigns/save', { name, sendName: (S.pmCampaign || '').trim() })); toast(`A kampány elmentve: ${name}`, 'ok'); });
   };
   const save = async btn => run(btn, async () => {
     await syncNow();
-    apply(await api('/api/campaigns/save', { id: S.campaign.id, name: S.campaign.name }));
+    apply(await api('/api/campaigns/save', { id: S.campaign.id, name: S.campaign.name, sendName: (S.pmCampaign || '').trim() }));
     toast(`A kampány elmentve: ${S.campaign.name}`, 'ok');
   });
   const open = async (btn, c) => {
@@ -656,7 +659,17 @@ function statsRow() {
 function noteFor(i) {
   const map = { error: ['err', 'error'], warn: ['warn', 'alert'], info: ['info', 'info'] };
   const [cls, ic] = map[i.level] || map.info;
-  return h('div', { class: 'note ' + cls }, icon(ic), h('div', { text: i.message }));
+  return h('div', { class: 'note ' + cls }, icon(ic), h('div', null, i.message, sampleOkBtn(i)));
+}
+
+// Szándékosan megtartott mintaszöveg elfogadása: a jelzés eltűnik, és élesben sem tilt.
+function sampleOkBtn(i) {
+  if (!i || !i.sample || i.noAccept) return null;
+  return h('button', { type: 'button', class: 'linkbtn ok-sample', title: 'Szándékosan marad így: ne figyelmeztessen, és élesben is kimehet', onclick: () => {
+    const c = S.state.content;
+    c['meta.sampleOk'] = [...new Set((c['meta.sampleOk'] || '').split(',').filter(Boolean).concat(i.key))].join(',');
+    syncSoon(0);
+  } }, 'Így jó');
 }
 
 function partnerCard() {
@@ -983,7 +996,7 @@ function updateFieldIssues() {
     el.classList.toggle('has-err', !!(i && i.level === 'error'));
     el.classList.toggle('has-warn', !!(i && i.level === 'warn'));
     const m = $('.msg', el);
-    if (m) m.textContent = i ? i.message : '';
+    if (m) m.replaceChildren(i ? i.message + ' ' : '', sampleOkBtn(i) || '');
   });
   $$('.group', pane('tartalom')).forEach(card => {
     const keys = new Set(S.fields.filter(f => f.group === card.dataset.group).map(f => f.key));
@@ -1222,7 +1235,7 @@ function updateNewsIssues() {
     const i = mine.find(x => x.level === 'error') || mine[0];
     el.classList.toggle('has-err', !!(i && i.level === 'error'));
     el.classList.toggle('has-warn', !!(i && i.level === 'warn'));
-    $('.msg', el).textContent = i ? i.message.replace(/^\d+\. hír: /, '') : '';
+    $('.msg', el).replaceChildren(i ? i.message.replace(/^\d+\. hír: /, '') + ' ' : '', sampleOkBtn(i) || '');
   });
 }
 
@@ -1624,9 +1637,19 @@ function imageSwitcher(pr, inp, onPick) {
 }
 
 // „Új termék”: keresés a cikktörzsben és átvétel a meglévő mezőkbe.
+// Cikkszámlista felismerése: vesszővel, pontosvesszővel, sortöréssel vagy szóközzel elválasztott kódok.
+// Névre keresésnél („wizard crab 5”) nem lista: minden résznek cikkszámnak kell látszania.
+function splitCodes(q) {
+  const code = x => /\d{3}/.test(x) && !/\s/.test(x);
+  let list = q.split(/[,;\r\n\t]+/).map(x => x.trim()).filter(Boolean);
+  if (list.length < 2) list = q.trim().split(/\s+/);
+  list = list.filter(code).length === list.length || /[,;]/.test(q) ? list : [q];
+  return [...new Set(list)];
+}
+
 function openPicker() {
   const o = feedOpts();
-  let results = [], sel = 0, added = 0, seq = 0, lastQ = null;
+  let results = [], sel = 0, added = 0, seq = 0, lastQ = null, multi = null;
   const statusBox = h('div', { class: 'pk-status' });
   const list = h('div', { class: 'pk-list', role: 'listbox' });
   const search = h('input', { class: 'inp pk-q', type: 'search', placeholder: 'Cikkszám vagy név, pl. 10000-327 vagy wizard crab', spellcheck: false, autocomplete: 'off' });
@@ -1729,9 +1752,10 @@ function openPicker() {
     if (!q) {
       list.replaceChildren(h('div', { class: 'pk-empty' }, icon('search', 28),
         h('div', { text: 'Kezdd el beírni a cikkszámot vagy a termék nevét.' }),
-        h('div', { class: 'help', text: 'Kötőjel nélkül is megtalálja (10000327), az ékezet és a kis-nagybetű mindegy. Enterrel a kijelölt találat bekerül a termékek közé, így egymás után több cikkszámot is felvehetsz.' })));
+        h('div', { class: 'help', text: 'Kötőjel nélkül is megtalálja (10000327), az ékezet és a kis-nagybetű mindegy. Enterrel a kijelölt találat bekerül a termékek közé. Több cikkszámot egyszerre is beilleszthetsz, például Excelből vagy e-mailből.' })));
       return;
     }
+    if (multi) { drawMulti(); return; }
     if (!results.length) { list.replaceChildren(h('div', { class: 'pk-empty' }, h('div', { text: `Nincs találat erre: „${q}”.` }))); return; }
     list.replaceChildren(results.map((p, i) => {
       const thumb = pickImg(p.images, 'thumb');
@@ -1755,6 +1779,30 @@ function openPicker() {
   }
   let moreNote = null;
 
+  // Beillesztett cikkszámlista: egyszerre felvehető, a már felvetteket kihagyja, a hiányzókat felsorolja.
+  const multiNew = () => { const have = new Set(S.state.products.map(p => codeKey(p.code))); return multi.products.filter(p => !have.has(codeKey(p.code))); };
+  function drawMulti() {
+    const fresh = multiNew(), old = multi.products.length - fresh.length;
+    list.replaceChildren(
+      h('div', { class: 'pk-multi' },
+        h('div', { class: 'grow' }, h('b', { text: `${multi.products.length + multi.missing.length} cikkszám: ${multi.products.length} megtalálva` }),
+          old ? h('div', { class: 'p-sub', text: `${old} már a listában van, azokat kihagyom.` }) : null),
+        h('button', { class: 'btn btn-primary btn-sm', disabled: !fresh.length, onclick: addMulti }, icon('plus', 15), `Mind hozzáadása (${fresh.length})`)),
+      multi.missing.length ? h('div', { class: 'note warn', style: { margin: '12px 16px' } }, icon('alert'), h('div', { text: `Nincs a cikktörzsben (${multi.missing.length}): ${multi.missing.join(', ')}` })) : '',
+      ...multi.products.map(p => h('div', { class: 'pk-mrow' }, h('b', { text: p.code }), h('span', { text: p.name }), h('span', { text: p.price || '' }))));
+  }
+  function addMulti() {
+    const fresh = multiNew();
+    if (!fresh.length) return;
+    S.state.products.push(...fresh);
+    added += fresh.length;
+    renderProducts();
+    syncSoon(0);
+    drawList();
+    addedInfo.replaceChildren(icon('check', 16), h('span', { text: `${fresh.length} termék hozzáadva – a termékek listájában bármelyik mezőjük átírható.` }));
+    addedInfo.classList.add('on');
+  }
+
   function mark() {
     $$('.pk-row', list).forEach((r, i) => r.classList.toggle('sel', i === sel));
   }
@@ -1764,7 +1812,20 @@ function openPicker() {
     if (q === lastQ) return;
     lastQ = q;
     const my = ++seq;
+    multi = null;
     if (!q || !S.feed || !S.feed.ready) { results = []; moreNote = null; drawList(); return; }
+    const codes = splitCodes(q);
+    if (codes.length > 1) {
+      try {
+        const r = await api('/api/feed/products', { codes, options: feedOpts() });
+        if (my !== seq) return;
+        const seen = new Set();
+        multi = { products: r.products.filter(p => !seen.has(p.code) && seen.add(p.code)), missing: r.missing };
+        results = []; moreNote = null;
+        drawList();
+      } catch (e) { toast(e.message, 'err'); }
+      return;
+    }
     try {
       const r = await api('/api/feed/search', { q, limit: 60 });
       if (my !== seq) return;
@@ -1792,6 +1853,14 @@ function openPicker() {
   }
 
   search.addEventListener('input', searchSoon);
+  // a kereső egysoros: a több sorban másolt lista (Excel, e-mail) sortörései vesszővé válnak
+  search.addEventListener('paste', e => {
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    if (!/[\r\n\t]/.test(text.trim())) return;
+    e.preventDefault();
+    search.setRangeText(text.trim().split(/[\r\n\t]+/).map(x => x.trim()).filter(Boolean).join(', '), search.selectionStart, search.selectionEnd, 'end');
+    doSearch();
+  });
   search.addEventListener('keydown', async e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -1803,6 +1872,7 @@ function openPicker() {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       await doSearch();
+      if (multi) { addMulti(); return; }
       if (results[sel]) { await addCodes([results[sel].code]); search.select(); }
     }
   });
@@ -1971,6 +2041,7 @@ function issueGroup(g) {
     card.append(h('div', { class: 'issue' },
       h('span', { class: 'st ' + st }, icon(i.level === 'error' ? 'error' : i.level === 'warn' ? 'alert' : 'info', 15)),
       h('div', { class: 'txt', text: i.message }),
+      sampleOkBtn(i),
       canJump(i) ? h('button', { class: 'btn btn-ghost btn-sm', onclick: () => jumpTo(i) }, 'Ugrás', icon('right', 14)) : null));
   }
   if (list.length > LIMIT) card.append(h('div', { class: 'more-row', text: `…és még ${list.length - LIMIT} megjegyzés.` }));
@@ -2331,7 +2402,13 @@ function selectedRef() {
 
 function pmSelected() { return Array.from(S.sel).sort((a, b) => a - b); }
 
-function pmSig() { return [S.pmMode, (S.pmCampaign || '').trim(), pmSelected().join(',')].join('|'); }
+// Az Ellenőrzés érvényessége: mód, kampánynév, címzettek és maga a levél. Bármelyik változik, újra kell ellenőrizni.
+function pmSig() {
+  const st = S.state, c = Object.assign({}, st.content);
+  delete c['meta.sampleOk'];
+  const items = st.products.filter(p => p.on).map(p => [p.code, p.name, p.desc, p.price, p.oldPrice || '', p.deal, p.image, p.url, p.alt || '', p.cta || '']);
+  return [S.pmMode, (S.pmCampaign || '').trim(), pmSelected().join(','), st.template, JSON.stringify([c, items])].join('|');
+}
 
 async function renderSend() {
   const p = pane('kuldes');
@@ -2342,7 +2419,7 @@ async function renderSend() {
   if (!S.ftp) { try { S.ftp = await api('/api/ftp/settings'); } catch (e) { S.ftp = null; } }
   const fs = S.ftp && S.ftp.settings;
   const pm = S.pm, st = pm.settings;
-  if (!S.pmMode) S.pmMode = ls('pmMode') || 'validalas';
+  if (!S.pmMode) S.pmMode = ls('pmMode') === 'eles' ? 'validalas' : ls('pmMode') || 'validalas'; // az Éles módot minden indításkor újra ki kell választani
   if (S.pmCampaign == null) S.pmCampaign = st.campaign || pmDefaultCampaign();
   const campaign = h('input', { class: 'inp', value: S.pmCampaign, spellcheck: false, placeholder: pmDefaultCampaign() });
   campaign.addEventListener('input', () => { S.pmCampaign = campaign.value; renderSendActions(); renderSendCheck(); });
@@ -2411,6 +2488,7 @@ function renderSendActions() {
   if (!String(S.state.content['assets.base'] || '').trim()) why.push('A képtár webcíme üres – kiküldéshez a képeket fel kell tölteni (Tartalom › Alapadatok).');
   if (!String(S.state.output.dir || '').trim()) why.push('Add meg a kimeneti mappát (Generálás lépés): oda kerül a küldési napló.');
   if (!(S.pmCampaign || '').trim()) why.push('Add meg a kampány nevét.');
+  const tErr = S.issues.content.filter(i => i.level === 'error').length;
   const running = S.pmJob && S.pmJob.running;
   const ready = S.pmCheck && S.pmCheck.sig === pmSig() && S.pmCheck.r.ok;
   const mode = PM_MODES.find(m => m[0] === S.pmMode) || PM_MODES[0];
@@ -2418,7 +2496,9 @@ function renderSendActions() {
     h('div', null, h('div', { class: 'num', text: S.excel ? S.sel.size : 0 }), h('div', { class: 'lbl', text: 'kijelölt partner' })),
     h('div', { class: 'grow' },
       h('div', { class: 'ttl', text: `Mód: ${mode[1]}` }),
-      h('div', { class: 'why', text: why.length ? why.join(' ') : ready ? `Ellenőrizve: ${S.pmCheck.r.plan.recipients} levél megy ki ${S.pmCheck.r.plan.batches} kötegben.` : 'Előbb ellenőrizz: a program összeállítja a leveleket, lekéri a Postmark beállításait és a letiltott címeket – még semmit nem küld.' })),
+      h('div', { class: 'why', text: why.length ? why.join(' ') : ready ? `Ellenőrizve: ${S.pmCheck.r.plan.recipients} levél megy ki ${S.pmCheck.r.plan.batches} kötegben.` : (S.pmCheck && S.pmCheck.sig !== pmSig() ? 'A levél vagy a beállítás az ellenőrzés óta megváltozott – ellenőrizz újra.'
+          : tErr ? `${tErr} hiba van a levélben, így nem lesz küldhető – lásd az Ellenőrzés lépést.`
+            : 'Előbb ellenőrizz: a program összeállítja a leveleket, lekéri a Postmark beállításait és a letiltott címeket – még semmit nem küld.') })),
     h('button', { class: 'btn btn-outline btn-lg pm-light', disabled: !!why.length || running || S.pmBusy, dataset: { busy: 'Ellenőrzés…' }, onclick: e => busy(e.currentTarget, pmCheck) }, icon('shield'), 'Ellenőrzés'),
     S.pmMode !== 'validalas' ? h('button', { class: 'btn btn-outline btn-lg', title: 'A kiküldés időpontjának megadása (a programnak akkor futnia kell)',
       disabled: !!why.length || !ready || running || S.pmBusy || pmScheduleActive(), onclick: pmSchedule }, icon('clock'), 'Időzítés…') : null,
@@ -2472,7 +2552,7 @@ function renderSchedule() {
 
 async function pmSchedule() {
   const c = S.pmCheck;
-  if (!c || !c.r.ok) return;
+  if (!c || !c.r.ok || c.sig !== pmSig()) return;
   const n = c.r.plan.recipients;
   const live = S.pmMode === 'eles';
   const def = new Date(Date.now() + 36e5);
@@ -2481,7 +2561,7 @@ async function pmSchedule() {
   const pad = x => String(x).padStart(2, '0');
   const local = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const when = h('input', { class: 'inp', type: 'datetime-local', value: local(def), min: local(new Date(Date.now() + 3 * 6e4)), max: local(new Date(Date.now() + 31 * 864e5)) });
-  const conf = live ? h('input', { class: 'inp', inputmode: 'numeric', placeholder: String(n) }) : null;
+  const conf = live ? h('input', { class: 'inp', inputmode: 'numeric', placeholder: 'a címzettek száma' }) : null;
   const res = await new Promise(resolve => {
     const done = v => { bg.remove(); resolve(v); };
     const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal wide', role: 'dialog' },
@@ -2490,7 +2570,8 @@ async function pmSchedule() {
         h('p', { style: { margin: 0 } }, 'A ', h('b', { text: `${n} levél` }), ` (${PM_MODES.find(m => m[0] === S.pmMode)[1]} mód, „${(S.pmCampaign || '').trim()}” kampány) a megadott időpontban megy ki. A mostani tartalom, termékek, sablon és címzettek rögzülnek – ha közben tovább dolgozol, az nem kerül bele.`),
         h('div', { class: 'field', style: { marginTop: '14px' } }, h('div', { class: 'field-top' }, h('label', { text: 'Időpont' })), when),
         h('p', { class: 'p-sub', text: 'A programnak ekkor futnia kell (a gép nem lehet kikapcsolva). Ha nem fut, a küldés később sem indul el magától.' }),
-        live ? h('div', { class: 'field', style: { marginTop: '10px' } }, h('div', { class: 'field-top' }, h('label', { text: 'Megerősítés: írd be a címzettek számát' })), conf) : null),
+        live ? sendSummary(c) : null,
+        live ? h('div', { class: 'field', style: { marginTop: '10px' } }, h('div', { class: 'field-top' }, h('label', { text: `Megerősítés: írd be a címzettek számát (${n})` })), conf) : null),
       h('div', { class: 'mf' }, h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(null) }),
         h('button', { class: 'btn btn-dark', onclick: () => done({ at: when.value, confirm: conf ? conf.value.trim() : '' }) }, icon('clock', 16), 'Beütemezés'))));
     openModal(bg, () => done(null));
@@ -2500,7 +2581,7 @@ async function pmSchedule() {
   if (!res.at) { toast('Add meg az időpontot.', 'warn'); return; }
   if (live && res.confirm !== String(n)) { toast('A beírt szám nem egyezik a címzettek számával – nem történt időzítés.', 'warn'); return; }
   try {
-    const r = await api('/api/postmark/schedule', { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), ...selectedRef(), skipSync: c.skipSync,
+    const r = await api('/api/postmark/schedule', { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), ...selectedRef(), skipSync: c.skipSync, fingerprint: c.fingerprint,
       confirm: live ? n : 0, at: new Date(res.at).toISOString() });
     S.pmSched = r.schedule;
     toast(`Beütemezve: ${fmtWhen(r.schedule.at)}.`, 'ok');
@@ -2532,7 +2613,7 @@ async function pmCheck() {
       if (parts.length) toast('Partnertörzs frissítve: ' + parts.join(', '), 'warn', { timeout: 9000 });
     }
     if (r.ftp) applyFtpResult(r.ftp);
-    S.pmCheck = { sig: pmSig(), r, skipSync: !!body.skipSync };
+    S.pmCheck = { sig: pmSig(), r, skipSync: !!body.skipSync, fingerprint: r.fingerprint };
   } catch (e) { toast(e.message, 'err'); S.pmCheck = null; } finally {
     S.pmBusy = false;
     renderSendActions();
@@ -2574,20 +2655,35 @@ function renderSendCheck() {
     h('div', { class: 'p-sub', style: { marginTop: '10px' }, text: 'Napló: ' + r.logPath })));
 }
 
+// Éles küldés előtti összefoglaló: mi megy ki, kinek, és próbáltuk-e már.
+function sendSummary(c) {
+  const warns = (S.issues.content || []).filter(i => i.level === 'warn').length + ((c.r.plan.warnings || []).length);
+  const row = (k, v, bad) => [h('dt', { text: k }), h('dd', { class: bad ? 'w' : '', text: v })];
+  return h('dl', { class: 'sum-list' },
+    row('Tárgy', expandPreview(S.state.content['meta.subject'])),
+    row('Levél', `${(TYPES.find(t => t.id === tplType(curTpl())) || {}).name} · ${curTpl().name} · ${itemsText()}`),
+    row('Partnerek', S.excel && S.excel.b2b ? [S.excel.b2b.label, S.excel.b2b.name, S.excel.b2b.summary].filter(Boolean).join(' · ') : 'betöltött lista'),
+    row('Címzettek', `${c.r.plan.recipients} levél` + (c.r.plan.excluded.length ? `, ${c.r.plan.excluded.length} kimarad` : '')),
+    row('Kampány', (S.pmCampaign || '').trim()),
+    row('Belső teszt', c.r.testedAt ? `ebből a levélből kiment: ${fmtTime(c.r.testedAt)}` : 'ebből a levélből még nem ment', !c.r.testedAt),
+    row('Figyelmeztetés', warns ? `${warns} nyitott – lásd az Ellenőrzés lépést` : 'nincs', !!warns));
+}
+
 async function pmSend() {
   const c = S.pmCheck;
-  if (!c || !c.r.ok) return;
+  if (!c || !c.r.ok || c.sig !== pmSig()) return;
   const n = c.r.plan.recipients;
-  const body = { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), ...selectedRef(), skipSync: c.skipSync };
+  const body = { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), ...selectedRef(), skipSync: c.skipSync, fingerprint: c.fingerprint };
   if (S.pmMode === 'eles') {
     const typed = await new Promise(resolve => {
-      const inp = h('input', { class: 'inp', inputmode: 'numeric', placeholder: String(n), style: { marginTop: '10px' } });
+      const inp = h('input', { class: 'inp', inputmode: 'numeric', placeholder: 'a címzettek száma', style: { marginTop: '10px' } });
       const done = v => { bg.remove(); resolve(v); };
       const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', role: 'dialog' },
         h('div', { class: 'mh', text: 'Éles küldés' }),
         h('div', { class: 'mb' },
           h('p', { style: { margin: 0 } }, 'A levél most ', h('b', { text: `${n} címzetthez` }), ' megy ki valóban. Ez nem vonható vissza.'),
-          h('p', { style: { margin: '8px 0 0' }, text: 'A megerősítéshez írd be a címzettek számát:' }), inp),
+          sendSummary(c),
+          h('p', { style: { margin: 0 }, text: `A megerősítéshez írd be a címzettek számát (${n}):` }), inp),
         h('div', { class: 'mf' }, h('button', { class: 'btn btn-ghost', text: 'Mégse', onclick: () => done(null) }),
           h('button', { class: 'btn btn-dark', text: 'Küldés', onclick: () => done(inp.value.trim()) }))));
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value.trim()); });
@@ -3141,6 +3237,8 @@ function fitFrame() {
   if (!frame || !canvas) return;
   const W = frameWidth();
   let H = 900;
+  const top = canvas.scrollTop;
+  frame.style.height = '0px'; // különben hosszabbról rövidebb levélre váltva üres hely maradna alul
   try {
     const d = frame.contentDocument;
     if (d && d.documentElement) H = Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0, 300);
@@ -3156,6 +3254,7 @@ function fitFrame() {
   sizer.style.width = (W * s + extra) + 'px';
   sizer.style.height = (H * s + 20 + extra) + 'px';
   stage.style.left = (extra / 2) + 'px';
+  canvas.scrollTop = top;
 }
 
 async function refreshPreview() {

@@ -129,6 +129,7 @@ func validateGroup(c Content, group, ctaKey string, samples map[string]string) (
 		}
 		if def := samples[f.Key]; get(f.Key) == def && (strings.HasPrefix(def, "Minta") || f.Key == "promo.discount") {
 			add(LevelWarn, f.Key, f.Label+": ez még a program mintaszövege – írd át, vagy töröld")
+			out[len(out)-1].Sample = true
 			continue
 		}
 		v, _, _ := Expand(get(f.Key), tokens, f.IsURLKind())

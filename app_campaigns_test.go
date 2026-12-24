@@ -119,9 +119,24 @@ func TestCampaigns(t *testing.T) {
 		t.Errorf("állapot: %q %d %v %q", app.state.Content["meta.subject"], len(app.state.Products), app.excel != nil, app.campaignName)
 	}
 	app.mu.Unlock()
-	if app.loadPostmarkSettings().Campaign != "2026-10 ősz" {
-		t.Error("a küldési kampánynév nem állt vissza")
+	// a másolat új küldés: saját küldési nevet kap, különben mindenki „már elküldve” lenne
+	if n := app.loadPostmarkSettings().Campaign; n != "tel-2026" {
+		t.Errorf("a másolat küldési neve: %q", n)
 	}
+	call(t, srv, app.token, "/api/campaigns/open", map[string]any{"id": id})
+	if n := app.loadPostmarkSettings().Campaign; n != "2026-10 ősz" {
+		t.Errorf("az eredeti küldési neve: %q", n)
+	}
+	// mentés: a felületen beírt (még nem használt) név is megmarad; új kampány nem örökölheti másikét
+	if _, r := call(t, srv, app.token, "/api/campaigns/save", map[string]any{"id": id, "sendName": "beirt-nev"}); r["sendName"] != "beirt-nev" || app.loadPostmarkSettings().Campaign != "beirt-nev" {
+		t.Errorf("beírt küldési név: %v", r["sendName"])
+	}
+	_, r = call(t, srv, app.token, "/api/campaigns/save", map[string]any{"name": "Harmadik – próba!", "sendName": "beirt-nev"})
+	if r["sendName"] != "harmadik-proba" {
+		t.Errorf("új kampány küldési neve: %v", r["sendName"])
+	}
+	call(t, srv, app.token, "/api/campaigns/delete", map[string]any{"id": app.campaign})
+	call(t, srv, app.token, "/api/campaigns/open", map[string]any{"id": winter})
 	if off := offOf(); len(off) != 1 || off[0].(float64) != 1 {
 		t.Errorf("a kampány megnyitása után a kivett partner: %v", off)
 	}

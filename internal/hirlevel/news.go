@@ -155,6 +155,7 @@ func ValidateNews(c Content) []Issue {
 			add(LevelError, "title", "hiányzik a címe")
 		} else if get("title") == defaultNews[newsKey(1, "title")] || get("title") == defaultNews[newsKey(2, "title")] || get("title") == defaultNews[newsKey(3, "title")] {
 			add(LevelWarn, "title", "ez még a program mintahíre – írd át, vagy töröld")
+			out[len(out)-1].Sample = true
 		}
 		if get("text") == "" {
 			add(LevelWarn, "text", "nincs szövege")

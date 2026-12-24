@@ -156,6 +156,7 @@ var Fields = []Field{
 	// a Termékek lépés kapcsolója (nem jelenik meg a Közös tartalom csoportjaiban): "1" = be
 	{Key: AutoLoginKey, Label: "Automatikus bejelentkezés a linkekben", Group: "kapcsolo", Kind: "text"},
 	// a képtár kapcsolója (FTP-beállítások): "1" = a WEBP képek maradnak a levélben (nincs PNG-csere)
+	{Key: SampleOKKey, Label: "Elfogadott mintaszövegek", Group: "kapcsolo", Kind: "text"},
 	{Key: KeepWebpKey, Label: "WEBP képek megtartása a levélben", Group: "kapcsolo", Kind: "text"},
 	// a Személyes levél csoport kapcsolója: "1" = a levelet a partner területi képviselője írja alá
 	{Key: SignerRepKey, Label: "A személyes levelet a területi képviselő írja alá", Group: "kapcsolo", Kind: "text"},

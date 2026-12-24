@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	h "energofish/hirlevel/internal/hirlevel"
 )
@@ -200,6 +201,59 @@ func (a *App) listCampaigns() ([]campaignInfo, error) {
 }
 
 // campaignsResponse a kampánylista és az aktuális kampány.
+func firstNonBlank(list ...string) string {
+	for _, s := range list {
+		if s = strings.TrimSpace(s); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+// sendNameUsed igaz, ha egy másik mentett kampány ezt a küldési nevet használja.
+func (a *App) sendNameUsed(name, exceptID string) bool {
+	list, _ := a.listCampaigns()
+	for _, c := range list {
+		if c.ID != exceptID && strings.EqualFold(c.SendName, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// newSendName küldési név a kampány nevéből („Téli ajánlat 2027” → „teli-ajanlat-2027”), amelyet más kampány
+// nem használ, és nincs még küldési naplója.
+func (a *App) newSendName(name, exceptID string) string {
+	var parts []string
+	for _, w := range strings.FieldsFunc(name, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if w = h.Norm(w); w != "" {
+			parts = append(parts, w)
+		}
+	}
+	base := strings.Join(parts, "-")
+	if base == "" {
+		base = "kampany"
+	}
+	a.mu.Lock()
+	dir := strings.TrimSpace(a.state.Output.Dir)
+	a.mu.Unlock()
+	taken := func(n string) bool {
+		if a.sendNameUsed(n, exceptID) {
+			return true
+		}
+		if dir == "" {
+			return false
+		}
+		_, err := os.Stat(h.SendLogPath(dir, n, h.ModeLive))
+		return err == nil
+	}
+	out := base
+	for i := 2; taken(out); i++ {
+		out = fmt.Sprintf("%s-%d", base, i)
+	}
+	return out
+}
+
 func (a *App) campaignsResponse() (any, error) {
 	list, err := a.listCampaigns()
 	if err != nil {
@@ -228,6 +282,8 @@ func (a *App) apiCampaignSave(w http.ResponseWriter, r *http.Request) (any, erro
 	var req struct {
 		ID   string `json:"id"`
 		Name string `json:"name"`
+		// SendName a Küldés lépésben látható (esetleg még nem használt) küldési kampánynév
+		SendName string `json:"sendName"`
 	}
 	if err := decode(r, &req); err != nil {
 		return nil, err
@@ -267,7 +323,15 @@ func (a *App) apiCampaignSave(w http.ResponseWriter, r *http.Request) (any, erro
 		c.Partners = &cp
 	}
 	a.mu.Unlock()
-	c.SendName = strings.TrimSpace(pm.Campaign)
+	c.SendName = firstNonBlank(req.SendName, pm.Campaign)
+	if req.ID == "" && c.SendName != "" && a.sendNameUsed(c.SendName, c.ID) {
+		// egy másik kampány küldési neve: azzal a program „már elküldve” jelzéssel mindenkit kihagyna
+		c.SendName = a.newSendName(c.Name, c.ID)
+	}
+	if c.SendName != strings.TrimSpace(pm.Campaign) {
+		pm.Campaign = c.SendName
+		_ = a.savePostmarkSettings(pm)
+	}
 	if err := a.writeCampaign(c); err != nil {
 		return nil, fmt.Errorf("a kampány mentése nem sikerült: %v", err)
 	}
@@ -275,7 +339,11 @@ func (a *App) apiCampaignSave(w http.ResponseWriter, r *http.Request) (any, erro
 	a.campaign, a.campaignName = c.ID, c.Name
 	a.scheduleSave()
 	a.mu.Unlock()
-	return a.campaignsResponse()
+	res, err := a.campaignsResponse()
+	if m, ok := res.(map[string]any); ok {
+		m["sendName"] = c.SendName
+	}
+	return res, err
 }
 
 // apiCampaignOpen a kampányt teszi a mostani munkává: tartalom, termékek, sablon, partnerhalmaz
@@ -315,11 +383,12 @@ func (a *App) apiCampaignOpen(w http.ResponseWriter, r *http.Request) (any, erro
 			notes = append(notes, "A partnerhalmaz nem állítható vissza: "+h.MaskSecrets(err.Error())+" Töltsd le a partnertörzset, és válaszd ki újra a halmazt.")
 		}
 	}
-	if c.SendName != "" {
-		pm := a.loadPostmarkSettings()
-		pm.Campaign = c.SendName
-		_ = a.savePostmarkSettings(pm)
+	pm := a.loadPostmarkSettings()
+	pm.Campaign = c.SendName
+	if pm.Campaign == "" {
+		pm.Campaign = a.newSendName(c.Name, c.ID) // ne az előző kampány neve maradjon
 	}
+	_ = a.savePostmarkSettings(pm)
 	return map[string]any{"ok": true, "name": c.Name, "notes": notes}, nil
 }
 
@@ -345,6 +414,7 @@ func (a *App) apiCampaignDuplicate(w http.ResponseWriter, r *http.Request) (any,
 	}
 	now := time.Now()
 	c.ID, c.Name, c.Created, c.Updated = newCampaignID(now), name, now, now
+	c.SendName = a.newSendName(name, c.ID) // saját küldési név: a másolat új küldés, nem az eredeti folytatása
 	if err := a.writeCampaign(c); err != nil {
 		return nil, err
 	}

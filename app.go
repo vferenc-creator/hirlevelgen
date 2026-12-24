@@ -48,6 +48,8 @@ type Saved struct {
 	// az épp megnyitott (mentett) kampány
 	Campaign     string `json:"campaign,omitempty"`
 	CampaignName string `json:"campaignName,omitempty"`
+	// LastTest a legutóbbi sikeres belső teszt (az éles küldés összefoglalójához)
+	LastTest *lastTest `json:"lastTest,omitempty"`
 }
 
 const savedVersion = 1
@@ -71,6 +73,7 @@ type App struct {
 	lastDiag     *DiagReport  // a legutóbbi állapot-ellenőrzés (a PDF-exporthoz)
 	diagHTTP     *http.Client // állapot-ellenőrzés letöltései (tesztekben felülírható)
 	campaignName string
+	lastTest     *lastTest // a legutóbbi sikeres belső teszt
 	configPath   string
 	saveTimer    *time.Timer
 	assets       fs.FS
@@ -192,6 +195,7 @@ func (a *App) loadSaved() {
 	a.state.Feed = s.State.Feed
 	if campaignIDRx.MatchString(s.Campaign) {
 		a.campaign, a.campaignName = s.Campaign, s.CampaignName
+		a.lastTest = s.LastTest
 	}
 	a.b2bSet = s.B2B
 	b2bLoaded := s.B2B.Loaded
@@ -217,7 +221,7 @@ func (a *App) scheduleSave() {
 
 func (a *App) saveNow() {
 	a.mu.Lock()
-	s := Saved{Version: savedVersion, State: a.state, B2B: a.b2bSet, Campaign: a.campaign, CampaignName: a.campaignName}
+	s := Saved{Version: savedVersion, State: a.state, B2B: a.b2bSet, Campaign: a.campaign, CampaignName: a.campaignName, LastTest: a.lastTest}
 	data, err := json.MarshalIndent(s, "", "  ")
 	path := a.configPath
 	a.mu.Unlock()
@@ -545,7 +549,9 @@ func (a *App) excelViewLocked() *excelView {
 func (a *App) contentIssuesLocked() []h.Issue {
 	tpl := a.template()
 	out := h.ValidateContentFor(a.state.Content, a.state.Products, tpl, a.knownTokensLocked())
-	return append(out, h.ValidateItems(a.state.Content, a.state.Products, tpl)...)
+	out = append(out, h.ValidateItems(a.state.Content, a.state.Products, tpl)...)
+	out = append(out, h.ValidateSamples(a.state.Content, a.state.Products, tpl, a.defaults, a.defProds)...)
+	return h.DropAccepted(out, a.state.Content)
 }
 
 type issuesView struct {

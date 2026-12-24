@@ -29,6 +29,10 @@ type Issue struct {
 	Index   int    `json:"index"`         // termék/partner index (-1, ha nincs)
 	Row     int    `json:"row,omitempty"` // Excel-sor
 	Message string `json:"message"`
+	// Sample: a program mintaszövege maradt a mezőben (teszteknél figyelmeztet, éles küldésnél tilt);
+	// NoAccept: nem fogadható el az „Így jó” gombbal.
+	Sample   bool `json:"sample,omitempty"`
+	NoAccept bool `json:"noAccept,omitempty"`
 }
 
 var emailRe = regexp.MustCompile(`^[^\s@<>(),;:"\[\]]+@[^\s@<>(),;:"\[\]]+\.[A-Za-z]{2,}$`)
@@ -170,7 +174,8 @@ func ValidateContentFor(c Content, products []Product, tpl *Template, known map[
 		}
 	}
 	if strings.Contains(c["footer.address"], "[") && strings.Contains(c["footer.address"], "]") {
-		add(LevelWarn, "footer.address", "A lábléc címe még a sablon helyőrzőit tartalmazza ([Székhely címe] stb.).")
+		add(LevelWarn, "footer.address", "A lábléc címe még a sablon helyőrzőit tartalmazza ([Székhely címe] stb.) – így élesben nem küldhető.")
+		out[len(out)-1].Sample, out[len(out)-1].NoAccept = true, true
 	}
 	if tpl != nil && tpl.FixedSlots > 0 {
 		if n := len(SelectedProducts(products)); n != tpl.FixedSlots {

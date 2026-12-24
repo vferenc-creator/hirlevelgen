@@ -2,7 +2,7 @@
 
 Ez a fájl a fejlesztés közös memóriája: minden új Claude-munkamenet ebből indul. Minden lezárt
 feladat után bővítendő (8. fejezet: történet, 9.: tanulságok, 11.: nyitott ügyek).
-Utolsó frissítés: 2026-12-23 (kiadott verzió: **1.4.50**, felhasználói dokumentáció: **v1.7**; helyi kiadás: `release.ps1`).
+Utolsó frissítés: 2026-12-23 (kiadott verzió: **1.4.50**, felhasználói dokumentáció: **v1.8**; helyi kiadás: `release.ps1`).
 
 ---
 
@@ -134,6 +134,7 @@ Postmarkon ki is küldi az Energofish B2B partnerhírlevelét.
 | Fájl | Tartalom |
 |---|---|
 | `news.go` | hírek (v10 sablon): `news.items.<n>.<mező>` kulcsok a közös tartalomban (max. 8, `on` = "1"/"0"/üres), mintahírek, `ValidateNews`, `buildNews`; `Template.HasNews` / `HasOffer` / `Unused` (a sablon által nem használt mezők) vezérli a felületet és az ellenőrzést (`ValidateItems`) |
+| `sample.go` | mintaszöveg-őr: `ValidateSamples` (közös mezők, mintatermékek), `Issue.Sample` / `NoAccept`, elfogadás: `meta.sampleOk` (`DropAccepted`); élesben tilt (`prepareSend`) |
 | `info.go` | tájékoztató / köszöntő (v13): `info.*` mezők, táblázatsorok (max. 8), `ValidateInfo`, `buildRows`; `Template.HasInfo`; nincs borítókép |
 | `promo.go` | akció (v12): `promo.*` mezők, `PromoThemes` színvilágok (a kontrasztot teszt ellenőrzi), `ValidatePromo`; `Template.HasPromo`; `Product.OldPrice` a feedből; termék nélkül is küldhető |
 | `announce.go` | bejelentés / meghívó (v11): `ann.*` mezők, pontok (max. 5), `ValidateAnn`, `buildPoints` (az `ann.event` / `ann.points` feltételek is); `Template.HasAnn` |
@@ -250,7 +251,7 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   (2026-10-30: 4.2.1. Képek a hírlevélben, 4.6.1. Visszajelzések és leiratkozottak, 5.4. megjegyzés a régi
   .webp fotókról), 1.3 (2026-12-15, program 1.4.44: 4.7. Kampányok, levélméret a 4.4.-ben, az Excel-rész
   törölve), 1.4 (2026-12-15, program 1.4.45: 5.8. Állapot-ellenőrzés). 1.7 (2026-12-23, program 1.4.50: öt hírlevéltípus,
-  4.3.3–4.3.6.). 41 oldal (Wordben), 27 ábra.
+  4.3.3–4.3.6.), 1.8 (2026-12-24, program 1.4.51). 42 oldal (Wordben), 27 ábra.
 - **Szerkezet:** 1. Bevezetés · 2. Telepítés (2.4. átvétel) · 3. Felület · 4. Lépések (4.1–4.6, alfejezetek
   4.2.1., 4.3.1., 4.6.1.) · 5. Beállítások (5.1 ablak, 5.2 források, 5.3 Képtár FTP, 5.4 Képviselőfotók,
   5.5 Postmark, 5.6 Átvitel, 5.7 Alaphelyzet) · 6. Hibaelhárítás · 7. Szójegyzék · 8. Verziótörténet ·
@@ -320,6 +321,10 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
+- **2026-12-24 · 1.4.51 (készül)** – felületi okosítás **1. kör** (az ügynökös végigjárás alapján, a felhasználó „mehet”-je):
+  mintaszöveg-őr; ujjlenyomat az Ellenőrzéshez (`fingerprints`, `pmSig` a tartalommal); küldés előtti összefoglaló
+  (`sendSummary`, `lastTest`); több cikkszám (`splitCodes`); saját küldési név a másolatnak (`newSendName`);
+  `uitest/scenarios/24-mintaor.js` (a többi csoport előkészítése elfogadja a mintát, `sample: true` nélkül). Dok. 1.8.
 - **2026-12-23 · 1.4.50** – típusválasztó az Adatok lépésben; Hírek (v10), Bejelentés (v11), Akció (v12) és Tájékoztató (v13) sablon, a 3. lépés sablonfüggő, `{{#each}}` blokk a
   sablonmotorban, termék nélküli küldés; részletes reszponzivitásteszt és Outlook-javítások mind a 9 sablonban; `uitest/scenarios/20-hirek.js`, `21-bejelentes.js`, `22-akcio.js`, `23-tajekoztato.js`. Dok. 1.7.
 - **2026-12-23 · 1.4.49** – (a felhasználó döntése: „legyen úgy, ahogy szerinted jobb”) Postmark 5xx-nél nincs
@@ -387,6 +392,11 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   8. Saját nyelvű levél külföldi partnereknek (országonkénti tartalomkészlet).
   (Elkészült: 5. beállítások átvitele – 1.4.42; 2. kampányok és 9. Gmail-levágás – 1.4.44.)
   Új ötlet (2026-12-15): 10. a kampányok bekerülése a `.efbeall` átvitelbe (most nincsenek benne).
+- **Felületi okosítás, következő körök (2026-12-24, a felhasználóval egyeztetendő):** 2. kör: „csak ami havonta változik”
+  nézet (33–46 mezőből 9–13), új hírlevél a múlt havi alapján (hónap / lapszám / határidő mindenhol átírva), típusonként
+  külön tárgy + borító + levél. 3. kör: kattintás az előnézetre → mező, „Tesztlevél nekem” gomb, képfeltöltés vágással,
+  összecsukott, áthúzható termékkártyák. Kisebbek: olvasási idő és preheader automatikusan, kampány „módosítva” jelzés,
+  általános visszavonás, rövid terméknév-javaslat, Küldés lépés átrendezése.
 - UI-teszttel nem fedett: titkosított FTP (FTPS), a valódi WebView2 ablak kezelése, kemény leállítás.
 - A Postmark fiók jóváhagyása és a „Manage unsubscribes on your own” (Custom) beállítás az éles küldés
   előfeltétele (a felhasználó oldalán).

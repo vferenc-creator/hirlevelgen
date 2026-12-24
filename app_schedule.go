@@ -148,6 +148,9 @@ func (a *App) apiSchedule(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := prep.checkFingerprint(req.sendRequest); err != nil {
+		return nil, err
+	}
 	if len(prep.plan.Errors) > 0 {
 		return nil, errors.New(strings.Join(prep.plan.Errors, " "))
 	}
