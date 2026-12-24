@@ -376,6 +376,11 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
 - Windowson az `os.Rename` elbukik, ha a célfájlt valaki épp olvassa → atomi mentéshez mindig `h.ReplaceFile`
   (1.4.51; egy ritkán bukó teszt mögött ez a valódi hiba volt – ritka tesztbukást nem szabad vakon újrafuttatni).
 
+- A kampány küldési neve = a küldési napló neve = a dupla küldés elleni védelem. Mentéskor soha nem maradhat üres,
+  megnyitáskor a kapott nevet vissza kell írni, éles küldéskor / időzítéskor a használt név a kampányfájlba kerül
+  (`rememberSendName`; 1.4.51 előtt, a kiadás előtti hibakeresésben derült ki, hogy enélkül kétszer ment volna ki).
+- Kiadás előtt érdemes egy független ügynökkel is átnézetni az új részeket: olyat is talál, amit a saját tesztek nem.
+
 ## 10. A felhasználó preferenciái
 
 - Magyarul, laikus nyelven, rövid összefoglalókkal; a kész kiadásról szóljunk („kiadtam az 1.4.xx-et”).

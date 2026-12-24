@@ -38,3 +38,26 @@ func TestVPNSettingsDefaults(t *testing.T) {
 		t.Errorf("a céges profil automatikus: %+v", s)
 	}
 }
+
+// Induláskori és FTP előtti kérés egyszerre: az OpenVPN csak egyszer kap parancsot; a felépült, majd a
+// felhasználó által bontott kapcsolat nem „sikertelen”.
+func TestVPNConnectOnce(t *testing.T) {
+	app, _ := newTestServer(t)
+	dir := t.TempDir()
+	put := func(f, s string) { _ = os.WriteFile(filepath.Join(dir, f), []byte(s), 0o644) }
+	put("profilok.txt", "energofish")
+	app.vpn.driver = vpnFake{dir}
+	_ = app.vpnConnect()
+	_ = app.vpnConnect()
+	if b, _ := os.ReadFile(filepath.Join(dir, "parancsok.txt")); string(b) != "connect energofish\n" {
+		t.Errorf("parancsok: %q", b)
+	}
+	put("allapot.txt", "connected")
+	if v := app.vpnView(); v["state"] != vpnOn {
+		t.Errorf("állapot: %v", v)
+	}
+	put("allapot.txt", "off")
+	if v := app.vpnView(); v["state"] != vpnOff || v["failed"] != false {
+		t.Errorf("bontás után: %v", v)
+	}
+}

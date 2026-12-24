@@ -127,7 +127,7 @@ func validateGroup(c Content, group, ctaKey string, samples map[string]string) (
 		if f.Group != group || get(f.Key) == "" {
 			continue
 		}
-		if def := samples[f.Key]; get(f.Key) == def && (strings.HasPrefix(def, "Minta") || f.Key == "promo.discount") {
+		if def := samples[f.Key]; get(f.Key) == def && def != "" && (strings.HasPrefix(def, "Minta") || f.Key == "promo.discount" || (strings.HasPrefix(f.Key, "ann.points.") && strings.HasSuffix(f.Key, ".text"))) {
 			add(LevelWarn, f.Key, f.Label+": ez még a program mintaszövege – írd át, vagy töröld")
 			out[len(out)-1].Sample = true
 			continue

@@ -23,7 +23,7 @@ func TestAnnouncement(t *testing.T) {
 			warned++
 		}
 	}
-	if e := errorsOf(all()); len(e) != 0 || warned != 5 {
+	if e := errorsOf(all()); len(e) != 0 || warned != 7 {
 		t.Errorf("minta: hibák %v, figyelmeztetés %d", e, warned)
 	}
 	render := func() string {

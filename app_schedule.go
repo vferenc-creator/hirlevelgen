@@ -173,6 +173,9 @@ func (a *App) apiSchedule(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := a.saveSchedule(s); err != nil {
 		return nil, fmt.Errorf("az időzítés nem menthető: %v", err)
 	}
+	if s.Mode == h.ModeLive {
+		a.rememberSendName(s.Campaign)
+	}
 	log.Printf("küldés beütemezve: %s, %s, %d partner, %d levél", at.Local().Format("2006-01-02 15:04"), s.Mode, len(ids), s.Letters)
 	return map[string]any{"schedule": a.scheduleView(s)}, nil
 }
@@ -247,7 +250,11 @@ func (a *App) schedTick(now time.Time) {
 		return // egy másik küldés még fut: a türelmi időn belül újra próbálja
 	}
 	s.Status, s.Message = schedRunning, "A küldés előkészítése (partnertörzs frissítése, képek feltöltése és ellenőrzése)…"
-	_ = a.saveSchedule(s)
+	if err := a.saveSchedule(s); err != nil {
+		// „fut” jelzés nélkül a következő ellenőrzés másodszor is elindítaná: inkább újrapróbálja a türelmi időn belül
+		log.Printf("időzített küldés: az állapot nem menthető, a küldés még nem indul: %v", err)
+		return
+	}
 	go a.runScheduled(*s)
 }
 

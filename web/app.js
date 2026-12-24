@@ -1643,9 +1643,11 @@ function imageSwitcher(pr, inp, onPick) {
 // Névre keresésnél („wizard crab 5”) nem lista: minden résznek cikkszámnak kell látszania.
 function splitCodes(q) {
   const code = x => /\d{3}/.test(x) && !/\s/.test(x);
+  if (/(^|\D)\d{1,2},\d{1,3}(?!\d)/.test(q)) return [q]; // tizedesvessző: „fonott zsinór 0,25”
   let list = q.split(/[,;\r\n\t]+/).map(x => x.trim()).filter(Boolean);
   if (list.length < 2) list = q.trim().split(/\s+/);
-  list = list.filter(code).length === list.length || /[,;]/.test(q) ? list : [q];
+  const n = list.filter(code).length;
+  list = n === list.length || (/[,;]/.test(q) && n * 2 >= list.length) ? list : [q];
   return [...new Set(list)];
 }
 
@@ -1660,7 +1662,7 @@ function openPicker() {
 
   const seg = (label, key, opts, def) => h('div', { class: 'pk-opt' }, h('span', { class: 'label-caps', text: label }),
     h('div', { class: 'seg' }, opts.map(([v, t, tip]) => h('button', { type: 'button', class: (o[key] || def) === v ? 'on' : '', title: tip || null, text: t,
-      onclick: e => { o[key] = v; $$('button', e.currentTarget.parentNode).forEach(b => b.classList.toggle('on', b === e.currentTarget)); syncSoon(); drawList(); } }))));
+      onclick: e => { o[key] = v; $$('button', e.currentTarget.parentNode).forEach(b => b.classList.toggle('on', b === e.currentTarget)); syncSoon(); if (multi) { lastQ = null; doSearch(); } else drawList(); } }))));
   let feedCountryDraw = null; // a cikktörzs-választó újrarajzolása (lásd feedCountryOpt)
   const optsBar = h('div', { class: 'pk-opts' },
     seg('Ár', 'price', [['retail', 'Kisker bruttó', 'Kisker_brutto (akció esetén az akciós ár)'], ['wholesale', 'Nagyker nettó', 'Nagyker_netto „+ áfa” jelöléssel'], ['none', 'Ne töltse ki']], 'retail'),
@@ -1793,8 +1795,15 @@ function openPicker() {
       multi.missing.length ? h('div', { class: 'note warn', style: { margin: '12px 16px' } }, icon('alert'), h('div', { text: `Nincs a cikktörzsben (${multi.missing.length}): ${multi.missing.join(', ')}` })) : '',
       ...multi.products.map(p => h('div', { class: 'pk-mrow' }, h('b', { text: p.code }), h('span', { text: p.name }), h('span', { text: p.price || '' }))));
   }
-  function addMulti() {
-    const fresh = multiNew();
+  async function addMulti() {
+    const codes = multiNew().map(p => p.code);
+    if (!codes.length) return;
+    let fresh;
+    try { // a mostani ár-, kép- és linkbeállítással (a lista megjelenése óta átállíthatták)
+      const r = await api('/api/feed/products', { codes, options: feedOpts() });
+      const have = new Set(S.state.products.map(p => codeKey(p.code)));
+      fresh = r.products.filter(p => !have.has(codeKey(p.code)));
+    } catch (e) { toast(e.message, 'err'); return; }
     if (!fresh.length) return;
     S.state.products.push(...fresh);
     added += fresh.length;
@@ -1809,10 +1818,16 @@ function openPicker() {
     $$('.pk-row', list).forEach((r, i) => r.classList.toggle('sel', i === sel));
   }
 
-  async function doSearch() {
+  // ugyanarra a szövegre a futó keresést adja vissza: az Enter így nem az előző keresés találatát veszi fel
+  let pending = null;
+  function doSearch() {
     const q = search.value.trim();
-    if (q === lastQ) return;
-    lastQ = q;
+    if (q !== lastQ) { lastQ = q; pending = runSearch(q); }
+    return pending;
+  }
+
+  async function runSearch(q) {
+    results = [];
     const my = ++seq;
     multi = null;
     if (!q || !S.feed || !S.feed.ready) { results = []; moreNote = null; drawList(); return; }
@@ -1821,12 +1836,14 @@ function openPicker() {
       try {
         const r = await api('/api/feed/products', { codes, options: feedOpts() });
         if (my !== seq) return;
-        const seen = new Set();
-        multi = { products: r.products.filter(p => !seen.has(p.code) && seen.add(p.code)), missing: r.missing };
-        results = []; moreNote = null;
-        drawList();
-      } catch (e) { toast(e.message, 'err'); }
-      return;
+        if (r.products.length) {
+          const seen = new Set();
+          multi = { products: r.products.filter(p => !seen.has(p.code) && seen.add(p.code)), missing: r.missing };
+          moreNote = null;
+          drawList();
+          return;
+        } // egyik sem cikkszám („10729 300 101”): sima keresés az egész szövegre
+      } catch (e) { toast(e.message, 'err'); return; }
     }
     try {
       const r = await api('/api/feed/search', { q, limit: 60 });
@@ -2597,6 +2614,7 @@ async function pmCheck() {
   S.pmBusy = true;
   try {
     await syncNow();
+    const sig = pmSig();
     const body = { mode: S.pmMode, campaign: (S.pmCampaign || '').trim(), ...selectedRef() };
     let r = await api('/api/postmark/check', body);
     if (r.syncFailed) {
@@ -2605,6 +2623,7 @@ async function pmCheck() {
       body.skipSync = true;
       r = await api('/api/postmark/check', body);
     }
+    const changed = pmSig() !== sig; // ellenőrzés közben átírták: az eredmény nem erre vonatkozik
     if (r.sync) {
       applyExcel(r, true);
       S.sel = new Set(r.sync.only || []);
@@ -2615,6 +2634,11 @@ async function pmCheck() {
       if (parts.length) toast('Partnertörzs frissítve: ' + parts.join(', '), 'warn', { timeout: 9000 });
     }
     if (r.ftp) applyFtpResult(r.ftp);
+    if (changed) {
+      S.pmCheck = null;
+      toast('Az ellenőrzés közben megváltozott a levél vagy a beállítás – ellenőrizz újra.', 'warn');
+      return;
+    }
     S.pmCheck = { sig: pmSig(), r, skipSync: !!body.skipSync, fingerprint: r.fingerprint };
   } catch (e) { toast(e.message, 'err'); S.pmCheck = null; } finally {
     S.pmBusy = false;
@@ -4210,7 +4234,7 @@ async function vpnPoll() {
 }
 
 function vpnApply(v) {
-  const was = S.vpn;
+  const was = S.vpn, same = JSON.stringify(was) === JSON.stringify(v);
   S.vpn = v;
   const b = $('#vpnBtn');
   b.hidden = !v.available || (!v.settings.auto && v.state === 'off');
@@ -4222,7 +4246,7 @@ function vpnApply(v) {
   b.replaceChildren(h('i'), h('span', { text: 'VPN' }));
   if (was && was.state === 'connecting' && v.state === 'off') toast('A VPN nem kapcsolódott, a képtár (FTP) feltöltése így nem fog működni. A fenti VPN gombbal újrapróbálhatod.', 'warn', { timeout: 10000 });
   const box = $('#set-vpn');
-  if (box) box.replaceWith(vpnSection());
+  if (box && !same) box.replaceWith(vpnSection()); // változatlanul nem rajzolja újra (a lenyitott lista becsukódna)
   clearTimeout(vpnTimer);
   vpnTimer = setTimeout(vpnPoll, v.state === 'connecting' ? 1500 : 20000);
 }

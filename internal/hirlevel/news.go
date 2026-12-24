@@ -140,6 +140,16 @@ func buildNews(news []int, values map[string]string, params, login string) []map
 	return out
 }
 
+// sampleNews igaz, ha az érték valamelyik mintahír ugyanilyen mezője (a hírek sorrendje cserélhető).
+func sampleNews(field, v string) bool {
+	for n := 1; n <= 3; n++ {
+		if v == defaultNews[newsKey(n, field)] {
+			return true
+		}
+	}
+	return false
+}
+
 // ValidateNews a híreket ellenőrzi (az Issue.Key a mező teljes kulcsa, az Index a hír helye 0-tól).
 func ValidateNews(c Content) []Issue {
 	var out []Issue
@@ -153,12 +163,15 @@ func ValidateNews(c Content) []Issue {
 		get := func(field string) string { return strings.TrimSpace(c[newsKey(n, field)]) }
 		if get("title") == "" {
 			add(LevelError, "title", "hiányzik a címe")
-		} else if get("title") == defaultNews[newsKey(1, "title")] || get("title") == defaultNews[newsKey(2, "title")] || get("title") == defaultNews[newsKey(3, "title")] {
+		} else if sampleNews("title", get("title")) {
 			add(LevelWarn, "title", "ez még a program mintahíre – írd át, vagy töröld")
 			out[len(out)-1].Sample = true
 		}
 		if get("text") == "" {
 			add(LevelWarn, "text", "nincs szövege")
+		} else if sampleNews("text", get("text")) {
+			add(LevelWarn, "text", "a szövege még a program mintája – írd át")
+			out[len(out)-1].Sample = true
 		}
 		for _, f := range newsFieldDefs {
 			v, _, _ := Expand(get(f.Key), tokens, f.IsURLKind())

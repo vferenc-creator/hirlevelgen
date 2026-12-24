@@ -48,6 +48,16 @@ module.exports = async ctx => {
     await m.getByText(/Nincs a cikktörzsben \(1\): NINCS-999/).waitFor();
     await m.getByRole('button', { name: 'Mind hozzáadása (3)' }).click();
     await page.waitForFunction(() => S.state.products.length === 3);
+    // az ár átállítása a lista megjelenése után is érvényes
+    await paste(codes.join('\n'));
+    await m.getByText('3 már a listában van').waitFor();
+    await m.getByRole('button', { name: 'Nagyker nettó' }).click();
+    await m.getByRole('button', { name: 'Mind hozzáadása (1)' }).click();
+    await page.waitForFunction(() => S.state.products.length === 4);
+    h.assert.ok(/áfa/.test(await page.evaluate(() => S.state.products.pop().price)), 'a régi árbeállítással vette fel');
+    await page.evaluate(() => { renderProducts(); return syncNow(); });
+    await m.getByRole('button', { name: 'Kisker bruttó' }).click();
+    await q.fill('');
     await paste(codes.join('\n'));
     await m.getByText('3 már a listában van, azokat kihagyom.').waitFor();
     await q.press('Enter');
@@ -55,6 +65,18 @@ module.exports = async ctx => {
     h.assert.deepStrictEqual(await page.evaluate(() => S.state.products.map(p => p.code)), codes);
     await q.fill('wizard crab'); // a névre keresés nem lista
     await m.locator('.pk-row').first().waitFor();
+    const split = x => page.evaluate(x => splitCodes(x), x);
+    for (const name of ['fonott zsinór 0,25', '0,25 0,30', 'wobbler, piros', 'wizard crab 5']) h.assert.deepStrictEqual(await split(name), [name]);
+    for (const l of ['10000-327, 10000-328', '10000-327,10000-328', '10000-327 10000-328', '10000-327; 10000-328']) h.assert.deepStrictEqual(await split(l), ['10000-327', '10000-328']);
+    // gyors Enter, amíg az új keresés még fut: nem az előző keresés találata kerül be
+    const want = await page.evaluate(async () => (await api('/api/feed/search', { q: 'kamasaki', limit: 9 })).results.map(p => p.code).find(c => !S.state.products.some(p => p.code === c)));
+    await page.evaluate(() => { const f = window.fetch; window.__fetch = f; window.fetch = async (u, o) => { if (/feed\/search/.test(String(u))) await new Promise(r => setTimeout(r, 700)); return f(u, o); }; });
+    await q.fill(want);
+    await page.waitForTimeout(300);
+    await q.press('Enter');
+    await page.waitForFunction(() => S.state.products.length === 5);
+    h.assert.strictEqual(await page.evaluate(() => { window.fetch = window.__fetch; return S.state.products.pop().code; }), want, 'az Enter az előző keresés találatát vette fel');
+    await page.evaluate(() => { renderProducts(); return syncNow(); });
     await m.getByRole('button', { name: 'Kész' }).click();
     await h.noErrorToasts();
   });
@@ -70,6 +92,15 @@ module.exports = async ctx => {
     await h.tab('kuldes');
     h.assert.ok((await h.send.check()).ok);
     h.assert.ok(await h.send.button().isEnabled());
+    // ellenőrzés közben átírt kampánynév: az eredmény nem érvényes
+    await page.evaluate(() => { const f = window.fetch; window.__fetch = f; window.fetch = async (u, o) => { const r = await f(u, o); if (/postmark\/check/.test(String(u))) await new Promise(x => setTimeout(x, 800)); return r; }; });
+    await h.send.pane().getByRole('button', { name: 'Ellenőrzés', exact: true }).click();
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { window.__nev = S.pmCampaign; S.pmCampaign = 'masik-nev'; });
+    await page.getByText(/Az ellenőrzés közben megváltozott/).waitFor();
+    h.assert.ok(await h.send.button().isDisabled() && await page.evaluate(() => S.pmCheck === null));
+    await page.evaluate(() => { window.fetch = window.__fetch; S.pmCampaign = window.__nev; });
+    h.assert.ok((await h.send.check()).ok);
     const old = await page.evaluate(() => ({ fingerprint: S.pmCheck.fingerprint, n: S.pmCheck.r.plan.recipients }));
     await h.tab('tartalom');
     await page.evaluate(() => { const g = document.querySelector('.group[data-group="borito"]'); if (!g.classList.contains('open')) g.querySelector('.group-head').click(); });

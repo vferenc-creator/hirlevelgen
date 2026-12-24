@@ -24,6 +24,9 @@ const (
 	vpnOn         = "connected"
 )
 
+// vpnStartup ennyi ideig tarthat, mire a GUI a kérés után elindítja a kapcsolódást.
+const vpnStartup = 6 * time.Second
+
 // vpnDriver az OpenVPN GUI kezelése (Windows: vpn_windows.go; tesztben: vpnFake).
 type vpnDriver interface {
 	Profiles() []string
@@ -112,6 +115,18 @@ func (a *App) loadVPNSettings() VPNSettings {
 	return s
 }
 
+// vpnState a VPN állapota. Ha felépült, a kérés lezárult: egy későbbi bontás már nem sikertelen kapcsolódás,
+// és azonnal újra lehet kapcsolódni.
+func (a *App) vpnState(d vpnDriver, profile string) string {
+	st := d.State(profile)
+	if st == vpnOn {
+		a.mu.Lock()
+		a.vpn.asked = time.Time{}
+		a.mu.Unlock()
+	}
+	return st
+}
+
 // vpnConnect kapcsolódást kér, ha a VPN még nem él.
 func (a *App) vpnConnect() error {
 	d := a.vpnDriver()
@@ -122,9 +137,12 @@ func (a *App) vpnConnect() error {
 	if d.State(s.Profile) != vpnOff {
 		return nil
 	}
-	err := d.Connect(s.Profile)
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.vpn.lastErr == "" && time.Since(a.vpn.asked) < vpnStartup {
+		return nil // már kértük (pl. induláskor), a GUI most indítja
+	}
+	err := d.Connect(s.Profile) // csak elindítja a parancsot, nem vár
 	a.vpn.lastErr = ""
 	if err != nil {
 		a.vpn.lastErr = "az OpenVPN GUI nem indítható: " + err.Error()
@@ -140,7 +158,7 @@ func (a *App) vpnConnect() error {
 func (a *App) ensureVPN(ctx context.Context) {
 	d := a.vpnDriver()
 	s := a.loadVPNSettings()
-	if d == nil || !s.Auto || d.State(s.Profile) == vpnOn || a.vpnConnect() != nil {
+	if d == nil || !s.Auto || a.vpnState(d, s.Profile) == vpnOn || a.vpnConnect() != nil {
 		return
 	}
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); {
@@ -149,14 +167,14 @@ func (a *App) ensureVPN(ctx context.Context) {
 			return
 		case <-time.After(400 * time.Millisecond):
 		}
-		st := d.State(s.Profile)
+		st := a.vpnState(d, s.Profile)
 		if st == vpnOn {
 			return
 		}
 		a.mu.Lock()
 		since := time.Since(a.vpn.asked)
 		a.mu.Unlock()
-		if st == vpnOff && since > 6*time.Second {
+		if st == vpnOff && since > vpnStartup {
 			return // a kapcsolódás meghiúsult vagy megszakították
 		}
 	}
@@ -194,14 +212,14 @@ func (a *App) vpnView() map[string]any {
 		return map[string]any{"available": false}
 	}
 	s := a.loadVPNSettings()
-	st := d.State(s.Profile)
+	st := a.vpnState(d, s.Profile)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	since := time.Since(a.vpn.asked)
 	if a.vpn.asked.IsZero() {
 		since = time.Hour
 	}
-	if st == vpnOff && since < 6*time.Second && a.vpn.lastErr == "" {
+	if st == vpnOff && since < vpnStartup && a.vpn.lastErr == "" {
 		st = vpnConnecting // a GUI most indítja
 	}
 	return map[string]any{"available": true, "profiles": d.Profiles(), "settings": s, "state": st, "error": a.vpn.lastErr,

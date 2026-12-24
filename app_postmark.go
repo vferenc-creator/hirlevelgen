@@ -704,6 +704,9 @@ func (a *App) apiPostmarkSend(w http.ResponseWriter, r *http.Request) (any, erro
 	if req.Mode == h.ModeLive && req.Confirm != prep.plan.Recipients {
 		return nil, fmt.Errorf("a megerősítéshez a címzettek számát (%d) kell beírni – ha közben változott, ellenőrizz újra", prep.plan.Recipients)
 	}
+	if req.Mode == h.ModeLive {
+		a.rememberSendName(req.Campaign)
+	}
 	job := a.startSendJob(prep, req.Mode, req.Campaign, nil)
 	return a.sendResponse(prep, map[string]any{"started": true, "job": job.view()}), nil
 }

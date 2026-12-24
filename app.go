@@ -197,8 +197,8 @@ func (a *App) loadSaved() {
 	a.state.Feed = s.State.Feed
 	if campaignIDRx.MatchString(s.Campaign) {
 		a.campaign, a.campaignName = s.Campaign, s.CampaignName
-		a.lastTest = s.LastTest
 	}
+	a.lastTest = s.LastTest
 	a.b2bSet = s.B2B
 	b2bLoaded := s.B2B.Loaded
 	// a B2B partnertörzsből betöltött halmaz a helyi adatbázisból épül újra (hálózat nélkül;

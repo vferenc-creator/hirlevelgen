@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -221,6 +222,25 @@ func (a *App) sendNameUsed(name, exceptID string) bool {
 	return false
 }
 
+// rememberSendName éles küldéskor (vagy időzítéskor) a megnyitott kampányhoz írja a használt küldési nevet: így
+// újranyitás után is ugyanaz a napló védi a partnereket a második levéltől, mentés nélkül is.
+func (a *App) rememberSendName(name string) {
+	a.mu.Lock()
+	id := a.campaign
+	a.mu.Unlock()
+	if name = strings.TrimSpace(name); id == "" || name == "" {
+		return
+	}
+	c, err := a.readCampaign(id)
+	if err == nil && c.SendName != name {
+		c.SendName = name
+		err = a.writeCampaign(c)
+	}
+	if err != nil {
+		log.Printf("a kampány küldési neve nem menthető: %v", err)
+	}
+}
+
 // newSendName küldési név a kampány nevéből („Téli ajánlat 2027” → „teli-ajanlat-2027”), amelyet más kampány
 // nem használ, és nincs még küldési naplója.
 func (a *App) newSendName(name, exceptID string) string {
@@ -324,8 +344,8 @@ func (a *App) apiCampaignSave(w http.ResponseWriter, r *http.Request) (any, erro
 	}
 	a.mu.Unlock()
 	c.SendName = firstNonBlank(req.SendName, pm.Campaign)
-	if req.ID == "" && c.SendName != "" && a.sendNameUsed(c.SendName, c.ID) {
-		// egy másik kampány küldési neve: azzal a program „már elküldve” jelzéssel mindenkit kihagyna
+	if c.SendName == "" || (req.ID == "" && a.sendNameUsed(c.SendName, c.ID)) {
+		// még nincs neve, vagy egy másik kampány küldési neve: azzal a program „már elküldve” jelzéssel mindenkit kihagyna
 		c.SendName = a.newSendName(c.Name, c.ID)
 	}
 	if c.SendName != strings.TrimSpace(pm.Campaign) {
@@ -386,7 +406,14 @@ func (a *App) apiCampaignOpen(w http.ResponseWriter, r *http.Request) (any, erro
 	pm := a.loadPostmarkSettings()
 	pm.Campaign = c.SendName
 	if pm.Campaign == "" {
-		pm.Campaign = a.newSendName(c.Name, c.ID) // ne az előző kampány neve maradjon
+		// ne az előző kampány neve maradjon; a kapott nevet a kampány megjegyzi, különben a küldés utáni
+		// újranyitás új nevet adna, és mindenki másodszor is megkapná a levelet
+		pm.Campaign = a.newSendName(c.Name, c.ID)
+		c.SendName = pm.Campaign
+		notes = append(notes, "Ennek a kampánynak eddig nem volt küldési neve, most ezt kapta: „"+c.SendName+"”. Ha már kiküldted, a Küldés lépésben írd vissza az akkori nevet, különben mindenki újra megkapná.")
+		if err := a.writeCampaign(c); err != nil {
+			return nil, fmt.Errorf("a kampány küldési neve nem menthető: %v", err)
+		}
 	}
 	_ = a.savePostmarkSettings(pm)
 	return map[string]any{"ok": true, "name": c.Name, "notes": notes}, nil

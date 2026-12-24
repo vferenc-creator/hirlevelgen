@@ -85,7 +85,7 @@ func (o *openVPN) State(profile string) string {
 	}
 	f, err := os.Open(filepath.Join(o.logDir, profile+".log"))
 	if err != nil {
-		return vpnConnecting
+		return vpnOff // ezzel a profillal még nem volt kapcsolódás: másik profil openvpn.exe-je fut
 	}
 	defer f.Close()
 	if st, err := f.Stat(); err == nil && st.Size() > 256<<10 {

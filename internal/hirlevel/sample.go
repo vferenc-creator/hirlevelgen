@@ -34,27 +34,25 @@ func ValidateSamples(c Content, products []Product, tpl *Template, def Content, 
 		out = append(out, Issue{Level: LevelWarn, Scope: ScopeContent, Key: k, Index: -1, Sample: true,
 			Message: f.Label + ": ez még a program mintaszövege – írd át"})
 	}
-	if !noProducts && len(sel) > 0 && allSampleProducts(sel, defProducts) {
+	if n := sampleProducts(sel, defProducts); !noProducts && n > 0 {
 		out = append(out, Issue{Level: LevelWarn, Scope: ScopeProduct, Key: SampleProductsKey, Index: -1, Sample: true,
-			Message: "Ezek még a program mintatermékei, régi árakkal – vedd fel helyettük a sajátjaidat"})
+			Message: fmt.Sprintf("%d termék még a program mintaterméke, régi árral – töröld, vagy vedd fel helyette a sajátodat", n)})
 	}
 	return out
 }
 
-func allSampleProducts(sel, def []Product) bool {
+// sampleProducts a kijelöltek közül ennyi a változatlan mintatermék (saját termék mellett is jelezni kell).
+func sampleProducts(sel, def []Product) int {
+	n := 0
 	for _, p := range sel {
-		found := false
 		for _, d := range def {
 			if p.Code == d.Code && p.Name == d.Name && p.Price == d.Price {
-				found = true
+				n++
 				break
 			}
 		}
-		if !found {
-			return false
-		}
 	}
-	return true
+	return n
 }
 
 // DropAccepted kihagyja a felhasználó által elfogadott mintaszövegek jelzéseit.
