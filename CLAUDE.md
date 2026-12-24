@@ -2,7 +2,7 @@
 
 Ez a fájl a fejlesztés közös memóriája: minden új Claude-munkamenet ebből indul. Minden lezárt
 feladat után bővítendő (8. fejezet: történet, 9.: tanulságok, 11.: nyitott ügyek).
-Utolsó frissítés: 2026-12-23 (kiadott verzió: **1.4.50**, felhasználói dokumentáció: **v1.8**; helyi kiadás: `release.ps1`).
+Utolsó frissítés: 2026-12-24 (kiadott verzió: **1.4.51**, felhasználói dokumentáció: **v1.8**; helyi kiadás: `release.ps1`).
 
 ---
 
@@ -322,7 +322,7 @@ mentések (`beallitasok-mentes-….json`, `mentes-atvitel-<idő>\`).
   gombja); levélméret-ellenőrzés (Gmail-levágás) az Ellenőrzés lépésben, a generálásban és a küldés előtt;
   az Excel-bemenet kivezetve (betöltés, minta Excel, Import Excel beállítás, `-batch -excel`); README token-mondat
   javítva.
-- **2026-12-24 · 1.4.51 (készül)** – automatikus OpenVPN-kapcsolódás induláskor (a felhasználó kérése, a gépén kipróbálva: ~14 mp, kérdés nélkül); `uitest/scenarios/25-vpn.js`; felületi okosítás **1. kör** (az ügynökös végigjárás alapján, a felhasználó „mehet”-je):
+- **2026-12-24 · 1.4.51** – automatikus OpenVPN-kapcsolódás induláskor (a felhasználó kérése, a gépén kipróbálva: ~14 mp, kérdés nélkül); `uitest/scenarios/25-vpn.js`; felületi okosítás **1. kör** (az ügynökös végigjárás alapján, a felhasználó „mehet”-je):
   mintaszöveg-őr; ujjlenyomat az Ellenőrzéshez (`fingerprints`, `pmSig` a tartalommal); küldés előtti összefoglaló
   (`sendSummary`, `lastTest`); több cikkszám (`splitCodes`); saját küldési név a másolatnak (`newSendName`);
   `uitest/scenarios/24-mintaor.js` (a többi csoport előkészítése elfogadja a mintát, `sample: true` nélkül). Dok. 1.8.
